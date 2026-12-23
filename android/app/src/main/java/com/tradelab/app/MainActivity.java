@@ -14,12 +14,16 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -45,6 +49,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        applySystemBarInsets();
         registerDownloadReceiver();
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().addJavascriptInterface(new NativeBridge(), "TradeLabNative");
@@ -76,6 +81,24 @@ public class MainActivity extends BridgeActivity {
         receiverRegistered = false;
         downloadReceiver = null;
         super.onDestroy();
+    }
+
+    /**
+     * Réserve l'espace des barres système (statut, encoche, navigation) autour de la WebView.
+     * Sans cela, en plein écran, la barre du haut de TradeLab passe sous la barre d'état
+     * et ses boutons deviennent difficiles à atteindre.
+     */
+    private void applySystemBarInsets() {
+        View content = findViewById(android.R.id.content);
+        if (content == null) return;
+        ViewCompat.setOnApplyWindowInsetsListener(content, (view, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(content);
     }
 
     private void registerDownloadReceiver() {

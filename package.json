@@ -1,6 +1,6 @@
 {
   "name": "tradelab",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "private": true,
   "description": "TradeLab — application pédagogique de trading simulé (PWA installable, Android, Windows, macOS).",
   "type": "module",
