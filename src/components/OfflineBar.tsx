@@ -9,7 +9,7 @@ export function OfflineBar() {
     <div className="offline-bar" role="status" aria-live="polite">
       <CloudOff size={16} aria-hidden />
       <span>
-        <strong>Hors ligne</strong> · les leçons, le simulateur et le journal restent disponibles. Les cours seront actualisés au retour du réseau.
+        <strong>Hors ligne</strong> · les leçons, le glossaire et vos favoris restent disponibles. Les cours seront actualisés au retour du réseau.
       </span>
     </div>
   );

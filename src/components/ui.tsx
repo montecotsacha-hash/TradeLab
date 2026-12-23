@@ -459,7 +459,6 @@ export function Callout({
 const DATA_BADGE_META: Record<QuoteStatusKind, { icon: LucideIcon; className: string }> = {
   realtime: { icon: CheckCircle2, className: 'data-badge--realtime' },
   delayed: { icon: Info, className: 'data-badge--delayed' },
-  simulated: { icon: Info, className: 'data-badge--simulated' },
   stale: { icon: AlertTriangle, className: 'data-badge--stale' },
   unavailable: { icon: XCircle, className: 'data-badge--unavailable' },
 };

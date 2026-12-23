@@ -1,33 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
   ArrowLeft,
   ArrowUpRight,
   Info,
-  Lock,
   RefreshCw,
-  ShoppingCart,
   Star,
-  TrendingUp,
 } from 'lucide-react';
 import { ASSET_MAP, CATEGORY_MAP, categoryLabel } from '../data/assets';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
 import { useMarketData } from '../services/market/MarketDataContext';
 import { getQuoteStatus } from '../domain/quotes';
-import { findConversion, getRequiredFxPairIds } from '../domain/currency';
-import { valuePortfolio } from '../domain/valuation';
-import {
-  formatDateTime,
-  formatFxRate,
-  formatMoney,
-  formatPercent,
-  formatPrice,
-  formatQuantity,
-  formatSignedMoney,
-  formatTime,
-} from '../domain/format';
+import { formatDateTime, formatPercent, formatPrice, formatTime, formatSignedMoney } from '../domain/format';
 import { navigate } from '../router';
 import { PriceChart } from '../components/charts';
 import { AnimatedNumber, Button, Callout, Card, Chip, DataBadge, EmptyState, Skeleton, cx } from '../components/ui';
@@ -35,20 +21,15 @@ import { AnimatedNumber, Button, Callout, Card, Chip, DataBadge, EmptyState, Ske
 export function AssetDetailPage({ assetId, from }: { assetId: string; from: string | null }) {
   const asset = ASSET_MAP[assetId];
   const { data, actions } = useApp();
-  const { openTicket, showToast } = useUI();
+  const { showToast } = useUI();
   const { quotes, quoteErrors, now, ensureQuotes, refreshQuotes, loadingIds, providerKind, ready } = useMarketData();
   const [refreshing, setRefreshing] = useState(false);
 
-  const fxPairs = useMemo(() => (asset ? getRequiredFxPairIds(asset.currency, data.portfolio.currency) : []), [asset, data.portfolio.currency]);
-  const refreshIds = useMemo(() => (asset ? [asset.id, ...fxPairs] : []), [asset, fxPairs]);
+  const refreshIds = asset ? [asset.id] : [];
 
   useEffect(() => {
-    if (ready && refreshIds.length > 0) void ensureQuotes(refreshIds);
-  }, [ready, refreshIds, ensureQuotes]);
-
-  const position = useMemo(() => data.positions.find((item) => item.assetId === assetId) ?? null, [data.positions, assetId]);
-  const view = useMemo(() => valuePortfolio(data, quotes, now), [data, quotes, now]);
-  const positionView = view.positions.find((item) => item.position.assetId === assetId) ?? null;
+    if (ready && asset) void ensureQuotes([asset.id]);
+  }, [ready, asset, ensureQuotes]);
 
   if (!asset) {
     return (
@@ -63,13 +44,12 @@ export function AssetDetailPage({ assetId, from }: { assetId: string; from: stri
     );
   }
 
-  const backTo = from && ['home', 'markets', 'simulator', 'journal', 'academy'].includes(from) ? `/${from}` : '/markets';
+  const backTo = from && ['home', 'markets', 'academy'].includes(from) ? `/${from}` : '/markets';
   const quote = quotes[asset.id] ?? null;
   const status = getQuoteStatus(quote, now);
   const usable = Boolean(quote && status.usable);
   const favorite = data.favorites.includes(asset.id);
   const category = CATEGORY_MAP[asset.category];
-  const conversion = usable ? findConversion(asset.currency, data.portfolio.currency, quotes, now) : null;
   const change = quote?.changePercent;
   const changeAbs = quote?.change;
   const positive = (change ?? 0) >= 0;
@@ -90,16 +70,14 @@ export function AssetDetailPage({ assetId, from }: { assetId: string; from: stri
     { label: 'Classe d’actif', value: categoryLabel(asset.category) },
     { label: 'Devise de cotation', value: asset.currency },
     { label: 'Précision d’affichage', value: `${asset.precision} décimale${asset.precision > 1 ? 's' : ''}` },
-    { label: 'Pas de quantité', value: asset.quantityDecimals === 0 ? 'Quantité entière' : `Jusqu’à ${asset.quantityDecimals} décimale${asset.quantityDecimals > 1 ? 's' : ''}` },
     { label: 'Fournisseur de données', value: `${asset.provider} (${asset.providerSymbol})` },
-    { label: 'Simulation', value: asset.simulatable ? 'Disponible au comptant (position longue)' : 'Suivi uniquement dans cette version' },
   ];
 
   return (
     <div className="page asset-page">
       <div className="asset-topline">
         <Button variant="text" size="sm" icon={ArrowLeft} onClick={() => navigate(backTo)}>
-          {from === 'simulator' ? 'Retour au simulateur' : from === 'home' ? 'Retour à l’accueil' : 'Retour aux marchés'}
+          {from === 'home' ? 'Retour à l’accueil' : from === 'academy' ? 'Retour à Academy' : 'Retour aux marchés'}
         </Button>
       </div>
 
@@ -111,7 +89,6 @@ export function AssetDetailPage({ assetId, from }: { assetId: string; from: stri
             <div>
               <div className="asset-hero__chips">
                 <Chip className="chip--static">{categoryLabel(asset.category)}</Chip>
-                {asset.simulatable ? <Chip className="chip--static chip--simulable">Simulable</Chip> : <Chip className="chip--static" icon={Lock}>Suivi uniquement</Chip>}
               </div>
               <h1 className="asset-hero__name">{asset.name}</h1>
               <p className="asset-hero__symbol">{asset.symbol} · {asset.currency}</p>
@@ -128,11 +105,6 @@ export function AssetDetailPage({ assetId, from }: { assetId: string; from: stri
             >
               {favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
             </Button>
-            {asset.simulatable ? (
-              <Button variant="filled" icon={ShoppingCart} onClick={() => openTicket({ assetId: asset.id, side: 'buy', lockAsset: true })}>
-                Simuler une opération
-              </Button>
-            ) : null}
           </div>
         </div>
 
@@ -165,11 +137,11 @@ export function AssetDetailPage({ assetId, from }: { assetId: string; from: stri
                 <span className="muted small">Dernière actualisation : {formatDateTime(quote.quoteTime)} ({formatTime(quote.collectedAt)})</span>
               </div>
               <p className="asset-hero__source">
-                Source : {quote.source} · Mode : {quote.isDemo ? 'simulé (démonstration)' : quote.mode === 'realtime' ? 'temps réel' : 'différé'}
+                Source : {quote.source} · Mode : {quote.mode === 'realtime' ? 'temps réel' : 'différé'}
               </p>
-              {!status.executable ? (
+              {status.kind === 'stale' ? (
                 <Callout tone="warning" title="Cotation périmée">
-                  {status.detail} La cotation reste affichée à titre indicatif, mais les opérations et la surveillance des niveaux sont suspendues.
+                  {status.detail} La cotation reste affichée à titre indicatif.
                 </Callout>
               ) : null}
             </>
@@ -193,26 +165,6 @@ export function AssetDetailPage({ assetId, from }: { assetId: string; from: stri
             </Button>
           </div>
         </div>
-
-        {usable && quote && asset.currency !== data.portfolio.currency ? (
-          <div className="asset-hero__fx">
-            {conversion ? (
-              <p>
-                <Info size={15} aria-hidden /> Conversion {asset.currency} → {data.portfolio.currency} : 1 {asset.currency} = {formatFxRate(conversion.rate)} {data.portfolio.currency}
-                {conversion.stale ? ' (taux périmé)' : ''} · 1 {asset.symbol} ≈ {formatMoney(quote.price * Number(conversion.rate), data.portfolio.currency)}
-              </p>
-            ) : (
-              <p className="tone-negative"><Info size={15} aria-hidden /> Taux de change {asset.currency} → {data.portfolio.currency} indisponible : la simulation de cet actif sera bloquée tant qu’aucun taux fiable ne sera disponible.</p>
-            )}
-          </div>
-        ) : null}
-
-        {!asset.simulatable ? (
-          <div className="asset-hero__track-note">
-            <Lock size={16} aria-hidden />
-            <p>{category.simulationNote} TradeLab suit cet instrument à des fins pédagogiques, sans contrat à effet de levier ni multiplicateur supposé.</p>
-          </div>
-        ) : null}
       </Card>
 
       <div className="asset-layout">
@@ -254,64 +206,8 @@ export function AssetDetailPage({ assetId, from }: { assetId: string; from: stri
             ) : (
               <p className="muted small">Ces repères seront affichés dès qu’une cotation valide sera disponible pour {asset.name}.</p>
             )}
-            <p className="field__hint">
-              {quote?.isDemo
-                ? 'Repères générés par le moteur de démonstration — DONNÉES SIMULÉES.'
-                : 'Repères fournis par la source de marché lorsque le marché est ouvert.'}
-            </p>
+            <p className="field__hint">Repères fournis par la source de marché lorsque le marché est ouvert.</p>
           </Card>
-
-          {/* Position ouverte */}
-          {position ? (
-            <Card variant="filled" className="asset-position">
-              <div className="card-head">
-                <h2 className="card-title">Votre position simulée</h2>
-                <span className="tag tag--simulable">Ouverte</span>
-              </div>
-              <dl className="summary-list summary-list--compact">
-                <div>
-                  <dt>Quantité détenue</dt>
-                  <dd className="num">{formatQuantity(position.quantity)} {asset.symbol}</dd>
-                </div>
-                <div>
-                  <dt>Prix moyen d’entrée</dt>
-                  <dd className="num">{formatPrice(position.avgEntryPrice, asset.currency, asset.precision)}</dd>
-                </div>
-                <div>
-                  <dt>Coût de revient (frais inclus)</dt>
-                  <dd className="num">{formatMoney(position.costBasis, data.portfolio.currency)}</dd>
-                </div>
-                <div>
-                  <dt>Valeur actuelle</dt>
-                  <dd className="num">{positionView?.marketValue ? formatMoney(positionView.marketValue, data.portfolio.currency) : 'Indisponible'}</dd>
-                </div>
-                <div>
-                  <dt>Résultat latent</dt>
-                  <dd className={cx('num', positionView?.unrealizedPnl ? (Number(positionView.unrealizedPnl) >= 0 ? 'tone-positive' : 'tone-negative') : 'muted')}>
-                    {positionView?.unrealizedPnl ? formatSignedMoney(positionView.unrealizedPnl, data.portfolio.currency) : '—'}
-                    {positionView?.unrealizedPct !== null && positionView?.unrealizedPct !== undefined ? ` (${formatPercent(positionView.unrealizedPct, { signed: true })})` : ''}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Stop-loss / Take-profit</dt>
-                  <dd className="num">
-                    {position.stopLoss ? formatPrice(position.stopLoss, asset.currency, asset.precision) : 'aucun'} / {position.takeProfit ? formatPrice(position.takeProfit, asset.currency, asset.precision) : 'aucun'}
-                  </dd>
-                </div>
-              </dl>
-              {positionView?.monitoringPaused ? (
-                <Callout tone="warning" title="Surveillance en pause">{positionView.monitoringReason}</Callout>
-              ) : null}
-              <div className="asset-position__actions">
-                <Button variant="tonal" onClick={() => openTicket({ assetId: asset.id, side: 'sell', lockAsset: true })}>
-                  Vendre une partie ou tout
-                </Button>
-                <Button variant="text" icon={TrendingUp} onClick={() => navigate('/simulator')}>
-                  Gérer dans le simulateur
-                </Button>
-              </div>
-            </Card>
-          ) : null}
 
           {/* Informations instrument */}
           <Card variant="filled">
@@ -331,7 +227,7 @@ export function AssetDetailPage({ assetId, from }: { assetId: string; from: stri
               <span className="category-note__icon" aria-hidden><Info size={16} /></span>
               <div>
                 <strong>{category.label}</strong>
-                <p>{category.description} {category.simulationNote}</p>
+                <p>{category.description}</p>
               </div>
             </div>
           </Card>

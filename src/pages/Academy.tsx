@@ -342,7 +342,7 @@ export function AcademyPage() {
           <p className="eyebrow">Assistant pédagogique local</p>
           <h2 className="card-title">Un doute sur une notion ? TradeCoach explique étape par étape</h2>
           <p className="muted small">
-            Adapté à ton niveau ({level === 'beginner' ? 'débutant' : level === 'intermediate' ? 'intermédiaire' : 'avancé'}), à partir de tes opérations simulées.
+            Adapté à ton niveau ({level === 'beginner' ? 'débutant' : level === 'intermediate' ? 'intermédiaire' : 'avancé'}), pour expliquer les notions des leçons et les données de marché.
             Sans IA payante, sans signal d’achat ou de vente.
           </p>
         </div>

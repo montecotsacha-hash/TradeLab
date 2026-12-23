@@ -36,7 +36,7 @@ export const MODULE_5_LESSONS: Lesson[] = [
       title: "Exemple guidé : 10 000 €, risque 1 %",
       body: [
         "Capital : 10 000 €. Risque : 1 %, soit 100 €. Entrée : 50 €. Stop-loss : 48 €. Distance au stop : 2 € par action.",
-        "Quantité maximale = 100 ÷ 2 = 50 actions. Le montant brut serait de 50 × 50 = 2 500 €, auquel s'ajoutent 2,50 € de frais simulés à 0,10 %, soit 2 502,50 €. C'est finançable avec 10 000 € de capital.",
+        "Quantité maximale = 100 ÷ 2 = 50 actions. Le montant brut serait de 50 × 50 = 2 500 €, auquel s'ajoutent 2,50 € de frais de courtage à 0,10 %, soit 2 502,50 €. C'est finançable avec 10 000 € de capital.",
       ],
       takeaway: "Une position de 2 500 € peut être cohérente avec un risque de seulement 100 € si le stop est proche.",
     },
@@ -92,7 +92,7 @@ export const MODULE_5_LESSONS: Lesson[] = [
     keyTerms: [
       { term: "Taille de position", definition: "Quantité calculée pour que la perte au stop-loss reste dans la limite choisie." },
       { term: "Glissement", definition: "Écart entre le prix théorique et le prix effectif d'exécution." },
-      { term: "Effet de levier", definition: "Mécanisme d'amplification de l'exposition, absent du simulateur TradeLab v1." },
+      { term: "Effet de levier", definition: "Mécanisme d'amplification de l'exposition, qui amplifie les gains comme les pertes." },
     ],
     coachPrompt: "Montre-moi étape par étape comment calculer une taille de position.",
   },
@@ -309,10 +309,10 @@ export const MODULE_5_LESSONS: Lesson[] = [
     id: 'm5-l4',
     moduleId: 'practice',
     title: 'Études de cas',
-    shortDescription: "Analyser deux cas complets, chiffres et frais inclus, comme dans le simulateur.",
+    shortDescription: "Analyser deux cas complets, chiffres et frais inclus.",
     durationMinutes: 7,
     intro:
-      "Les deux cas ci-dessous sont fictifs et inspirés du simulateur TradeLab. Ils montrent comment les frais, la taille de position et la discipline transforment un résultat théorique.",
+      "Les deux cas ci-dessous sont hypothétiques et illustrent, chiffres à l'appui, comment les frais, la taille de position et la discipline transforment un résultat théorique.",
     sections: [
       {
         title: "Cas 1 — Le gain brut qui devient net",
@@ -326,7 +326,7 @@ export const MODULE_5_LESSONS: Lesson[] = [
       {
         title: "Cas 2 — Le stop-loss respecté",
         body: [
-          "Sur un second actif fictif, vous achetez 20 unités à 25 €, soit 500 €. Vous placez un stop-loss à 23 € : le risque par unité est de 2 €, soit 40 € au total, avant frais.",
+          "Sur un second actif hypothétique, vous achetez 20 unités à 25 €, soit 500 €. Vous placez un stop-loss à 23 € : le risque par unité est de 2 €, soit 40 € au total, avant frais.",
           "Le prix touche 23 € et la position est clôturée. La perte est réelle mais limitée, conformément au plan. Si vous n'aviez pas placé de stop et que le prix était tombé à 18 €, la perte aurait été de 140 €, soit 3,5 fois plus importante. La discipline a un coût ; l'absence de discipline en a souvent un plus grand.",
         ],
         bullets: [
@@ -340,7 +340,7 @@ export const MODULE_5_LESSONS: Lesson[] = [
       title: "Ce qu'il faut retenir du Cas 1",
       body: [
         "Le gain brut était de 40 €, soit 10 % du montant investi. Après frais, le gain net est de 39,16 €, soit environ 9,78 % du coût total.",
-        "L'écart paraît faible ici, mais il devient important avec des opérations fréquentes ou des montants plus élevés. C'est l'une des raisons pour lesquelles TradeLab affiche toujours les frais simulés avant validation.",
+        "L'écart paraît faible ici, mais il devient important avec des opérations fréquentes ou des montants plus élevés. C'est l'une des raisons pour lesquelles il faut toujours calculer les frais de courtage avant de valider un ordre.",
       ],
       takeaway: "Un résultat net se calcule toujours après frais, sur la base du coût total réellement engagé.",
     },
@@ -398,6 +398,6 @@ export const MODULE_5_LESSONS: Lesson[] = [
       { term: "Coût total", definition: "Montant brut d'un achat augmenté des frais payés." },
       { term: "Discipline", definition: "Capacité à appliquer le plan défini avant l'opération, surtout quand le marché va contre." },
     ],
-    coachPrompt: "Aide-moi à analyser mon Opération simulée la plus récente.",
+    coachPrompt: "Aide-moi à analyser une opération type : achat, frais et sortie.",
   },
 ];

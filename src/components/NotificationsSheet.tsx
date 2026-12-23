@@ -19,9 +19,9 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
   }, [open]);
 
   return (
-    <Overlay open={open} onClose={onClose} variant="sheet" size="md" title="Notifications" description="Alertes du simulateur, état des données et synchronisation." headerIcon={Bell}>
+    <Overlay open={open} onClose={onClose} variant="sheet" size="md" title="Notifications" description="État des données de marché et synchronisation." headerIcon={Bell}>
       {items.length === 0 ? (
-        <EmptyState compact icon={BellOff} title="Aucune notification" description="Les déclenchements de stop-loss ou take-profit, les alertes de données et les erreurs de synchronisation apparaîtront ici." />
+        <EmptyState compact icon={BellOff} title="Aucune notification" description="Les alertes de données de marché et les erreurs de synchronisation apparaîtront ici." />
       ) : (
         <ul className="notification-list">
           {items.map((item) => {

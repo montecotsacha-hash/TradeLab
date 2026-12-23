@@ -13,7 +13,7 @@ export const MODULE_4_LESSONS: Lesson[] = [
       {
         title: "Un montant que l'on peut perdre",
         body: [
-          "Avant toute opération, posez une règle simple : l'argent placé doit être de l'argent dont vous n'avez pas besoin à court terme et dont une perte totale ne bouleverserait pas votre vie. Dans TradeLab, tout est fictif, mais adopter cette discipline dès maintenant prépare à la réalité.",
+          "Avant toute opération, posez une règle simple : l'argent placé doit être de l'argent dont vous n'avez pas besoin à court terme et dont une perte totale ne bouleverserait pas votre vie. Adopter cette discipline dès l'apprentissage prépare à la réalité.",
           "Le capital ne se limite pas au solde disponible : il inclut aussi la valeur des positions. Risquer une part trop importante du capital sur une seule idée expose tout le portefeuille à un seul scénario.",
         ],
         illustration: "position-size",
@@ -212,13 +212,13 @@ export const MODULE_4_LESSONS: Lesson[] = [
       {
         title: "Limites et bon usage",
         body: [
-          "Un stop-loss n'est pas un ordre magique. Sur un marché réel, un gap ou une chute brutale peut l'exécuter nettement plus bas que son niveau. Dans TradeLab, la sortie automatique simulée se fait au dernier cours disponible lorsque le niveau est franchi, ce qui reproduit ce risque de glissement.",
+          "Un stop-loss n'est pas un ordre magique. Sur un marché réel, un gap ou une chute brutale peut l'exécuter nettement plus bas que son niveau. Même avec une règle stricte, le prix obtenu reste celui du marché au moment du déclenchement, ce qui illustre ce risque de glissement.",
           "Un stop trop serré sera souvent déclenché par la volatilité normale ; un stop trop large fait peser une perte importante sur le portefeuille. Le bon niveau dépend de la volatilité de l'actif et de la structure du graphique, pas d'un pourcentage universel.",
         ],
         bullets: [
           "Le stop-loss limite la perte, il ne la supprime pas.",
           "En cas de gap, le prix d'exécution peut être moins favorable.",
-          "Si les cotations sont périmées, la surveillance se met en pause : TradeLab l'indique clairement.",
+          "Si les cotations sont périmées, une surveillance en temps réel n'est plus fiable : il faut des données fraîches pour évaluer un niveau.",
         ],
       },
     ],
@@ -497,15 +497,15 @@ export const MODULE_4_LESSONS: Lesson[] = [
         illustrationCaption: "Avec un levier ×5, une variation de 10 % du marché représente 50 % de la mise.",
       },
       {
-        title: "Pourquoi TradeLab ne le simule pas",
+        title: "Pourquoi le levier exige beaucoup de prudence",
         body: [
-          "Les CFD, contrats à terme et positions à découvert utilisent des mécanismes spécifiques : financement overnight, appels de marge, prix de liquidation, spreads élargis. Les simuler approximativement donnerait une fausse impression de maîtrise.",
-          "C'est pourquoi TradeLab se limite pour l'instant aux positions longues au comptant sur actions, ETF et cryptomonnaies. Le Forex, les indices et les matières premières restent consultables, sans levier simulé.",
+          "Les CFD, contrats à terme et positions à découvert utilisent des mécanismes spécifiques : financement overnight, appels de marge, prix de liquidation, spreads élargis. Les aborder sans comprendre ces règles donne une fausse impression de maîtrise.",
+          "C'est pourquoi il est plus sage de maîtriser d'abord les positions longues au comptant sur actions, ETF et cryptomonnaies. Le Forex, les indices et les matières premières demandent des connaissances supplémentaires, notamment sur le levier.",
         ],
         bullets: [
           "Le levier multiplie l'exposition, donc les gains et les pertes.",
           "Une perte peut dépasser la baisse en pourcentage de l'actif.",
-          "Aucun levier n'est simulé dans TradeLab v1.",
+          "Sans maîtrise de la marge, une variation modérée peut effacer toute la mise.",
         ],
       },
     ],
@@ -564,7 +564,7 @@ export const MODULE_4_LESSONS: Lesson[] = [
     summary: [
       "Le levier permet une exposition supérieure au capital engagé.",
       "Il amplifie les gains mais aussi les pertes, jusqu'à la mise entière.",
-      "TradeLab v1 ne simule aucun effet de levier.",
+      "Le levier amplifie les gains comme les pertes, jusqu'à la mise entière.",
     ],
     keyTerms: [
       { term: "Effet de levier", definition: "Mécanisme permettant de contrôler une exposition supérieure à son capital." },

@@ -13,7 +13,7 @@ export function feesDrill(seed: number): DrillBody {
   const feeQ = round(amountQ * FEE_RATE, 2);
   return {
     intro:
-      "Chaque ordre simulé dans TradeLab supporte 0,10 % de frais. Savoir les calculer évite de croire qu’une opération est gagnante alors qu’elle est tout juste à l’équilibre.",
+      "Chaque ordre supporte des frais de courtage, ici 0,10 % du montant. Savoir les calculer évite de croire qu’une opération est gagnante alors qu’elle est tout juste à l’équilibre.",
     sections: [
       {
         title: 'Des frais proportionnels',
@@ -49,7 +49,7 @@ export function feesDrill(seed: number): DrillBody {
     ),
     quiz: [
       q(
-        'Comment calcule-t-on les frais d’un ordre dans TradeLab ?',
+        'Comment calcule-t-on les frais d’un ordre ?',
         'Montant brut de l’ordre × 0,10 %',
         'Montant brut + 0,10 €',
         'Montant brut ÷ 10',

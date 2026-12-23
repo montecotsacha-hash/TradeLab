@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   BarChart3,
   Bell,
-  BookOpen,
   Cloud,
   CloudOff,
   Compass,
@@ -15,7 +14,6 @@ import {
   RefreshCw,
   Settings,
   Sparkles,
-  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { AppProvider, useApp } from './state/AppContext';
@@ -36,16 +34,10 @@ import { OnboardingPage } from './pages/Onboarding';
 import { HomePage } from './pages/Home';
 import { MarketsPage } from './pages/Markets';
 import { AssetDetailPage } from './pages/AssetDetail';
-import { SimulatorPage } from './pages/Simulator';
-import { JournalPage } from './pages/Journal';
-import { TransactionDetailPage } from './pages/TransactionDetail';
 import { AcademyPage } from './pages/Academy';
 import { LessonDetailPage } from './pages/LessonDetail';
 import { CoachPage } from './pages/Coach';
 import { SettingsPage } from './pages/Settings';
-import { RiskMonitor } from './components/RiskMonitor';
-import { SnapshotRecorder } from './components/SnapshotRecorder';
-import { TradeTicket } from './components/TradeTicket';
 import { NotificationsSheet } from './components/NotificationsSheet';
 import { BrandMark, BrandWordmark } from './components/Brand';
 import { Avatar, Button, EmptyState, IconButton, SnackbarHost, cx } from './components/ui';
@@ -148,8 +140,6 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'home', label: 'Accueil', icon: Home },
   { id: 'markets', label: 'Marchés', icon: BarChart3 },
-  { id: 'simulator', label: 'Simulateur', icon: Wallet },
-  { id: 'journal', label: 'Journal', icon: BookOpen },
   { id: 'academy', label: 'Academy', icon: GraduationCap },
 ];
 
@@ -157,7 +147,6 @@ function activeTabForRoute(route: Route): TabRouteName | null {
   const tab = tabOf(route);
   if (tab) return tab;
   if (route.name === 'asset') return route.from ?? 'markets';
-  if (route.name === 'transaction') return 'journal';
   if (route.name === 'lesson' || route.name === 'coach') return 'academy';
   return null;
 }
@@ -166,8 +155,6 @@ function backTarget(route: Route): string {
   switch (route.name) {
     case 'asset':
       return route.from ? `/${route.from}` : '/markets';
-    case 'transaction':
-      return '/journal';
     case 'lesson':
       return '/academy';
     case 'coach':
@@ -247,7 +234,7 @@ function AppShell() {
   // Remonte en haut de page lors d'un changement de route (sans animation pour éviter les sauts).
   useEffect(() => {
     if (window.scrollY !== 0) window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [route.name, route.name === 'asset' ? route.id : route.name === 'lesson' ? route.id : route.name === 'transaction' ? route.id : '']);
+  }, [route.name, route.name === 'asset' ? route.id : route.name === 'lesson' ? route.id : '']);
 
   useEffect(() => {
     document.title = `${routeTitle(route)} · TradeLab`;
@@ -265,7 +252,7 @@ function AppShell() {
   }, [unreadCount]);
 
   // Gestes natifs : tirer vers le bas pour actualiser les cours, balayer pour changer d'onglet.
-  const pullRefreshEnabled = activeTab === 'home' || activeTab === 'markets' || activeTab === 'simulator';
+  const pullRefreshEnabled = activeTab === 'home' || activeTab === 'markets';
   const { distance: pullRefreshDistance, refreshing: pullRefreshing } = usePullToRefresh({
     enabled: pullRefreshEnabled,
     onRefresh: async () => {
@@ -287,15 +274,12 @@ function AppShell() {
   });
 
   const displayName = data.settings.name.trim() || 'Profil';
-  const showDemoBadge = ready && providerInfo.isDemo;
-  const showLiveBadge = ready && !providerInfo.isDemo;
+  const showLiveBadge = ready && providerInfo.kind === 'live';
 
   const detailContent = (() => {
     switch (route.name) {
       case 'asset':
         return <AssetDetailPage key={route.id} assetId={route.id} from={route.from} />;
-      case 'transaction':
-        return <TransactionDetailPage key={route.id} transactionId={route.id} />;
       case 'lesson':
         return <LessonDetailPage key={route.id} lessonId={route.id} />;
       case 'coach':
@@ -390,12 +374,6 @@ function AppShell() {
             )}
           </div>
           <div className="topbar__right">
-            {showDemoBadge ? (
-              <span className="topbar__demo" title={providerInfo.detail}>
-                <span className="topbar__demo-dot" aria-hidden />
-                DONNÉES SIMULÉES
-              </span>
-            ) : null}
             {showLiveBadge ? (
               <span className="topbar__live" title={providerInfo.detail}>
                 <span className="topbar__live-dot" aria-hidden />
@@ -423,8 +401,6 @@ function AppShell() {
             <div key={tab} className={cx('tab-panel', activeTab === tab && 'is-active')} hidden={activeTab !== tab}>
               {tab === 'home' ? <HomePage /> : null}
               {tab === 'markets' ? <MarketsPage /> : null}
-              {tab === 'simulator' ? <SimulatorPage /> : null}
-              {tab === 'journal' ? <JournalPage /> : null}
               {tab === 'academy' ? <AcademyPage /> : null}
             </div>
           ))}
@@ -473,9 +449,6 @@ function AppShell() {
       {/* Éléments globaux */}
       <PwaManager />
       <AppUpdateManager />
-      <RiskMonitor />
-      <SnapshotRecorder />
-      <TradeTicket />
       <NotificationsSheet open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
       <SnackbarHost />
     </div>

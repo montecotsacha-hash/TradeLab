@@ -1,12 +1,9 @@
 import { useMemo } from 'react';
 import type { AppNotification } from '../types';
-import { ASSET_MAP } from '../data/assets';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
 import { useMarketData } from '../services/market/MarketDataContext';
-import { getQuoteStatus } from '../domain/quotes';
-import { formatDateTime, formatMoney, formatPrice, formatQuantity, formatSignedMoney } from '../domain/format';
-import { txRoute } from '../router';
+import { formatDateTime } from '../domain/format';
 
 export interface DerivedNotification extends AppNotification {
   route?: string;
@@ -16,51 +13,13 @@ export interface DerivedNotification extends AppNotification {
 export function useDerivedNotifications(): { items: DerivedNotification[]; unreadCount: number } {
   const { data, sync, syncConfigured } = useApp();
   const { online } = useUI();
-  const { quotes, now, providerInfo, lastRefreshAt, fetchError } = useMarketData();
+  const { providerInfo, lastRefreshAt, fetchError, now } = useMarketData();
   const lastRead = data.settings.notificationsLastReadAt;
 
   return useMemo(() => {
     const items: DerivedNotification[] = [];
-    const currency = data.portfolio.currency;
 
-    // 1. Déclenchements automatiques récents (stop-loss / take-profit).
-    for (const tx of data.transactions.filter((item) => item.reason !== 'manual').slice(0, 12)) {
-      const asset = ASSET_MAP[tx.assetId];
-      const label = tx.reason === 'stop_loss' ? 'Stop-loss simulé déclenché' : 'Take-profit simulé atteint';
-      items.push({
-        id: `trigger-${tx.id}`,
-        title: label,
-        message: `${asset?.name ?? tx.assetId} : ${formatQuantity(tx.quantity)} ${asset?.symbol ?? ''} vendus à ${formatPrice(tx.price, tx.priceCurrency, asset?.precision ?? 2)}. Résultat réalisé : ${formatSignedMoney(tx.realizedPnl, tx.portfolioCurrency)}.`,
-        kind: 'alert',
-        createdAt: tx.date,
-        read: Boolean(lastRead && tx.date <= lastRead),
-        route: txRoute(tx.id),
-        icon: 'alert',
-      });
-    }
-
-    // 2. Surveillance en pause ou positions non valorisées.
-    for (const position of data.positions) {
-      const asset = ASSET_MAP[position.assetId];
-      if (!asset) continue;
-      const quote = quotes[position.assetId] ?? null;
-      const status = getQuoteStatus(quote, now);
-      const hasLevels = position.stopLoss !== null || position.takeProfit !== null;
-      if (hasLevels && !status.executable) {
-        items.push({
-          id: `paused-${position.id}`,
-          title: 'Surveillance des niveaux en pause',
-          message: `${asset.name} : ${status.kind === 'stale' ? 'cotation périmée' : 'cotation indisponible'}. Le stop-loss et le take-profit ne seront pas évalués tant que les données ne seront pas actualisées.`,
-          kind: 'info',
-          createdAt: lastRefreshAt ?? data.settings.updatedAt,
-          read: true,
-          route: '/simulator',
-          icon: 'info',
-        });
-      }
-    }
-
-    // 3. Synchronisation.
+    // 1. Synchronisation.
     if (syncConfigured && sync.lastSyncError) {
       items.push({
         id: 'sync-error',
@@ -86,12 +45,12 @@ export function useDerivedNotifications(): { items: DerivedNotification[]; unrea
       });
     }
 
-    // 4. Informations sur la source de données.
-    if (providerInfo.isDemo) {
+    // 2. Informations sur la source de données.
+    if (providerInfo.kind === 'unavailable') {
       items.push({
-        id: 'demo-mode',
-        title: 'Mode démonstration actif',
-        message: `${providerInfo.detail} Toutes les cotations portent la mention « DONNÉES SIMULÉES ».`,
+        id: 'market-unavailable',
+        title: 'Cotations momentanément indisponibles',
+        message: providerInfo.detail,
         kind: 'info',
         createdAt: lastRefreshAt ?? data.settings.createdAt,
         read: true,
@@ -104,7 +63,7 @@ export function useDerivedNotifications(): { items: DerivedNotification[]; unrea
         title: 'Données de marché momentanément indisponibles',
         message: fetchError,
         kind: 'alert',
-        createdAt: lastRefreshAt ?? now.toString(),
+        createdAt: lastRefreshAt ?? new Date(now).toISOString(),
         read: Boolean(lastRead && (lastRefreshAt ?? '') <= lastRead),
         icon: 'alert',
       });
@@ -113,7 +72,7 @@ export function useDerivedNotifications(): { items: DerivedNotification[]; unrea
       items.push({
         id: 'offline',
         title: 'Vous êtes hors ligne',
-        message: 'Le simulateur, le journal et les leçons restent disponibles. Les cotations en direct et la synchronisation attendront la reconnexion.',
+        message: 'Les leçons, le glossaire et vos favoris restent disponibles. Les cotations en direct et la synchronisation attendront la reconnexion.',
         kind: 'info',
         createdAt: data.settings.updatedAt,
         read: true,
@@ -124,7 +83,7 @@ export function useDerivedNotifications(): { items: DerivedNotification[]; unrea
     items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const unreadCount = items.filter((item) => !item.read && item.kind !== 'info').length;
     return { items, unreadCount };
-  }, [data.transactions, data.positions, data.portfolio.currency, data.settings.notificationsLastReadAt, data.settings.createdAt, data.settings.updatedAt, data.contentUpdatedAt, sync, syncConfigured, quotes, now, providerInfo, lastRefreshAt, fetchError, online]);
+  }, [data.settings.notificationsLastReadAt, data.settings.createdAt, data.settings.updatedAt, data.contentUpdatedAt, sync, syncConfigured, providerInfo, lastRefreshAt, fetchError, online, now]);
 }
 
 export function formatNotificationTime(createdAt: string): string {

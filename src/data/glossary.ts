@@ -69,7 +69,6 @@ const TERMS: Omit<GlossaryTerm, 'id'>[] = [
   { term: 'Résultat net', definition: "Gain ou perte après déduction de tous les frais et ajustements." },
   { term: 'Coût total', definition: "Montant brut d'un achat augmenté des frais payés." },
   { term: 'Discipline', definition: "Capacité à appliquer le plan défini avant l'opération, surtout quand le marché va contre." },
-  { term: 'Frais simulés', definition: "Frais virtuels de 0,10 % appliqués à chaque opération TradeLab pour apprendre à les intégrer." },
   { term: 'Conversion de devise', definition: "Opération consistant à convertir un montant d'une devise dans une autre à l'aide d'un taux de change." },
   // ── Parcours avancé (unités 6 à 30) ─────────────────────────────────────
   { term: "2FA", definition: "Double authentification : deuxième vérification d’identité en plus du mot de passe." },

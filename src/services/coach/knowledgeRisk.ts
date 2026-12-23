@@ -22,7 +22,7 @@ export const RISK_ENTRIES: CoachKnowledgeEntry[] = [
       "Le capital total comprend le solde disponible et la valeur des positions.",
       "Une perte de 50 % exige une hausse de 100 % pour revenir au point de départ. Plus la perte est profonde, plus la récupération est difficile.",
       "Limiter le risque par opération, par exemple à 1 % du capital, empêche quelques erreurs de détruire le portefeuille.",
-      "En trading réel, n'engagez que de l'argent dont la perte ne mettrait pas en danger votre situation. Dans TradeLab, le capital est fictif.",
+      "N'engagez que de l'argent dont la perte ne mettrait pas en danger votre situation : le trading comporte un risque réel de perte.",
     ],
     example:
       "Avec 10 000 € et 1 % de risque par opération, une perte au stop coûte 100 €. Après cinq pertes de suite, il reste environ 9 510 €, soit une baisse d'environ 5 %, encore récupérable.",
@@ -30,7 +30,7 @@ export const RISK_ENTRIES: CoachKnowledgeEntry[] = [
       "Même avec une bonne gestion du risque, une série de pertes ou un gap peuvent réduire le capital.",
       "Il n'existe pas de pourcentage de risque universel : il dépend de la méthode et de la tolérance de chacun.",
     ],
-    followUps: ['Comment calculer la taille de ma position ?', "Pourquoi mon opération est perdante ?", "Qu'est-ce que la diversification ?"],
+    followUps: ['Comment calculer la taille de ma position ?', "Comment gérer le risque ?", "Qu'est-ce que la diversification ?"],
     termIds: ['capital', 'drawdown', 'risque-par-operation', 'gap'],
   },
   {
@@ -58,7 +58,7 @@ export const RISK_ENTRIES: CoachKnowledgeEntry[] = [
       "Il faut aussi vérifier que le coût total, frais inclus, reste inférieur au solde disponible.",
     ],
     example:
-      "Capital 10 000 €, risque 1 % = 100 €. Entrée 50 €, stop-loss 48 € : distance 2 €. Quantité = 100 ÷ 2 = 50 actions. Montant brut 2 500 €, frais simulés 2,50 €.",
+      "Capital 10 000 €, risque 1 % = 100 €. Entrée 50 €, stop-loss 48 € : distance 2 €. Quantité = 100 ÷ 2 = 50 actions. Montant brut 2 500 €, plus les frais de courtage.",
     steps: [
       "Choisir le pourcentage de capital à risquer (par exemple 0,5 % ou 1 %).",
       "Calculer le risque en euros : capital × pourcentage.",
@@ -93,7 +93,7 @@ export const RISK_ENTRIES: CoachKnowledgeEntry[] = [
       "Les corrélations augmentent souvent pendant les crises, au moment où l'on aurait le plus besoin de diversification.",
       "Trop diversifier peut aussi diluer les gains et rendre le portefeuille difficile à suivre.",
     ],
-    followUps: ["Quelle est la différence entre une action et un ETF ?", "Comment protéger mon capital ?", "Pourquoi mon opération est perdante ?"],
+    followUps: ["Quelle est la différence entre une action et un ETF ?", "Comment protéger mon capital ?", "Comment gérer le risque ?"],
     termIds: ['diversification', 'correlation', 'risque-specifique', 'etf'],
   },
   {
@@ -117,7 +117,7 @@ export const RISK_ENTRIES: CoachKnowledgeEntry[] = [
       "Avec un levier ×5, une mise de 1 000 € contrôle une exposition de 5 000 €.",
       "Une variation de 10 % du marché représente alors 500 €, soit 50 % de la mise, dans un sens comme dans l'autre.",
       "Les courtiers exigent une marge et peuvent fermer les positions quand les pertes s'approchent de la garantie : c'est l'appel de marge ou la liquidation.",
-      "TradeLab v1 ne simule aucun effet de levier : les mécanismes de marge, de liquidation et de financement exigent une spécification exacte.",
+      "Les mécanismes de marge, de liquidation et de financement overnight rendent le levier difficile à maîtriser sans expérience.",
     ],
     example:
       "Mise 1 000 €, levier ×5, exposition 5 000 €. Le marché baisse de 10 % : perte de 500 €, soit 50 % de la mise. Sans levier, la même baisse n'aurait coûté que 100 €.",
@@ -147,8 +147,8 @@ export const RISK_ENTRIES: CoachKnowledgeEntry[] = [
     facts: [
       "Un take-profit est un niveau prédéfini au-dessus du prix d'entrée pour une position longue.",
       "Il permet de fixer un objectif avant l'ouverture de la position et de mesurer le gain potentiel par rapport au risque.",
-      "Dans TradeLab, un take-profit est surveillé avec le stop-loss à chaque nouvelle cotation fraîche. Si le prix atteint ou dépasse le niveau, la position est vendue en simulation.",
-      "Comme pour le stop-loss, l'exécution se fait au prix courant disponible, pas au niveau théorique.",
+      "Pour qu'un take-profit soit utile, il faut pouvoir passer l'ordre de vente correspondant auprès de son courtier et suivre son exécution.",
+      "Comme pour le stop-loss, le prix d'exécution peut différer légèrement du niveau théorique.",
     ],
     example:
       "Achat à 100 €, take-profit à 120 €, stop-loss à 90 € : gain potentiel 20 €, risque 10 €, rapport 2 pour 1.",
@@ -156,39 +156,38 @@ export const RISK_ENTRIES: CoachKnowledgeEntry[] = [
       "Fixer un objectif trop proche peut limiter un mouvement plus ample ; le fixer trop loin peut réduire la probabilité de l'atteindre.",
       "Un take-profit n'est pas une garantie de gain : le prix peut redescendre avant de l'atteindre.",
     ],
-    followUps: ["À quoi sert un stop-loss ?", "Qu'est-ce qu'un ratio risque/rendement ?", "Comment modifier mes niveaux dans le simulateur ?"],
+    followUps: ["À quoi sert un stop-loss ?", "Qu'est-ce qu'un ratio risque/rendement ?", "Qu'est-ce que le take-profit ?"],
     termIds: ['take-profit', 'objectif', 'stop-loss', 'ratio-risque-rendement'],
   },
   {
     id: 'frais',
-    title: 'Les frais simulés',
+    title: 'Les frais de courtage',
     lessonId: 'm2-l1',
     phrases: [
-      'frais simules',
+      'frais de courtage',
       'frais de transaction',
       'combien de frais',
       'comment sont calcules les frais',
-      'frais de courtage',
       'commission',
       'frais',
     ],
     keywords: ['frais', 'commission', 'cout', 'courtage'],
     simple:
-      "En simple : dans TradeLab, chaque achat et chaque vente coûte 0,10 % du montant. Les frais réduisent vos gains et augmentent vos pertes.",
+      "En simple : chaque achat et chaque vente peut coûter des frais de courtage, souvent un pourcentage du montant. Les frais réduisent vos gains et augmentent vos pertes.",
     facts: [
-      "TradeLab applique 0,10 % de frais simulés sur le montant de chaque opération, converti dans la devise du portefeuille et arrondi au centime.",
-      "À l'achat, les frais s'ajoutent au coût : le solde diminue du montant plus les frais.",
-      "À la vente, les frais se déduisent du produit : le solde augmente du montant moins les frais.",
-      "Le résultat réalisé est calculé après imputation des frais d'achat et de vente à la partie vendue.",
+      "Les frais de courtage rémunèrent l'intermédiaire qui exécute l'ordre ; ils varient selon le courtier, le produit et le marché.",
+      "À l'achat, les frais s'ajoutent au coût : le coût total est le montant de l'achat plus les frais.",
+      "À la vente, les frais se déduisent du produit : le résultat net est le produit de la vente moins les frais.",
+      "Le résultat réalisé tient compte des frais d'achat et de vente rapportés à la partie vendue.",
     ],
     example:
-      "Achat de 400 € : 0,40 € de frais, coût total 400,40 €. Vente à 440 € : 0,44 € de frais, produit net 439,56 €. Résultat net : 39,16 € au lieu de 40 € bruts.",
+      "Achat de 400 € avec 0,10 % de frais : 0,40 € de frais, coût total 400,40 €. Vente à 440 € avec 0,10 % : 0,44 € de frais, produit net 439,56 €. Résultat net : 39,16 € au lieu de 40 € bruts.",
     uncertainties: [
-      "Les frais réels varient selon le courtier, le produit et le marché ; 0,10 % est une simplification pédagogique.",
+      "Les frais réels varient selon le courtier, le produit et le marché ; 0,10 % n'est qu'un exemple simplifié.",
       "Des frais fréquents pèsent d'autant plus que l'on multiplie les opérations.",
     ],
     followUps: ["Comment fonctionne la conversion de devise ?", 'Comment calculer mon résultat ?', 'Comment protéger mon capital ?'],
-    termIds: ['frais-simules', 'cout-total', 'resultat-net'],
+    termIds: ['frais-de-courtage', 'cout-total', 'resultat-net'],
   },
   {
     id: 'conversion-devise',
@@ -205,20 +204,20 @@ export const RISK_ENTRIES: CoachKnowledgeEntry[] = [
     ],
     keywords: ['conversion', 'devise', 'change', 'taux', 'euro', 'dollar'],
     simple:
-      "En simple : si votre portefeuille est en euros et que vous achetez un actif coté en dollars, TradeLab convertit le montant avec le taux de change disponible.",
+      "En simple : si vous détenez des euros et achetez un actif coté en dollars, le montant est converti avec le taux de change EUR/USD.",
     facts: [
       "Chaque actif est coté dans une devise : USD pour la plupart des actions américaines et cryptomonnaies, EUR ou autre pour certains indices.",
-      "Le portefeuille possède une devise principale. Toute opération sur un actif coté dans une autre devise est convertie via les paires Forex disponibles.",
+      "La devise principale d'un portefeuille sert de référence pour exprimer sa valeur globale.",
       "Le taux de change est trouvé par la paire directe, son inverse ou un croisement via une autre devise (par exemple USD → EUR → GBP).",
-      "Si aucun taux frais n'est disponible, TradeLab bloque l'opération et explique pourquoi : aucun taux n'est inventé.",
+      "Le taux de change retenu doit être récent : un taux périmé ou indisponible rend la conversion peu fiable.",
     ],
     example:
       "Portefeuille en euros, achat de 0,1 Bitcoin à 50 000 $ avec EUR/USD à 1,10 : le montant en euros est de 5 000 ÷ 1,10 ≈ 4 545,45 €, plus les frais.",
     uncertainties: [
       "Le taux de change peut varier entre l'achat et la vente, ce qui ajoute un effet de change au résultat.",
-      "Une cotation Forex périmée ou indisponible empêche la conversion et donc l'opération.",
+      "Une cotation Forex périmée ou indisponible rend la conversion indicative.",
     ],
-    followUps: ["Explique-moi le fonctionnement du Forex.", "Comment sont calculés les frais ?", "Comment est valorisé mon portefeuille ?"],
+    followUps: ["Explique-moi le fonctionnement du Forex.", "Comment sont calculés les frais ?", "Qu'est-ce que le spread ?"],
     termIds: ['conversion-de-devise', 'forex', 'devise-de-base', 'liquidite'],
   },
   {

@@ -1,17 +1,14 @@
-import type { AppData, Portfolio, SyncMeta, UserSettings } from '../types';
+import type { AppData, SyncMeta, UserSettings } from '../types';
 import { DEFAULT_ACCENT } from '../theme/scheme';
 import { createEmptyStreak } from '../domain/streak';
 
 export const APP_NAME = 'TradeLab';
-export const APP_VERSION = '1.8.2';
+export const APP_VERSION = '1.9.0';
 export const BACKUP_SCHEMA_VERSION = 1;
 export const APP_REPO_URL = 'https://github.com/montecotsacha-hash/TradeLab';
 
 export const DISCLAIMER_TEXT =
-  "TradeLab est un outil pédagogique de simulation. Les opérations sont fictives et ne constituent pas des transactions réelles ni des conseils financiers. Les résultats simulés ne préjugent pas des résultats obtenus sur les marchés.";
-
-export const FICTIONAL_CAPITAL_TEXT =
-  "Il s'agit exclusivement d'argent fictif. Aucun dépôt, aucun compte bancaire et aucune transaction réelle ne sont nécessaires.";
+  "TradeLab est un outil pédagogique d’information sur les marchés. Les cours affichés sont indicatifs et ne constituent pas des conseils financiers. Aucune transaction réelle n’est proposée.";
 
 export function createDefaultSettings(nowIso: string): UserSettings {
   return {
@@ -27,19 +24,7 @@ export function createDefaultSettings(nowIso: string): UserSettings {
     learningGoals: [],
     onboardingCompleted: false,
     disclaimerAcknowledgedAt: null,
-    marketDataMode: 'auto',
     notificationsLastReadAt: null,
-    createdAt: nowIso,
-    updatedAt: nowIso,
-  };
-}
-
-export function createDefaultPortfolio(currency = 'EUR', nowIso: string): Portfolio {
-  return {
-    id: 'current',
-    initialCapital: '0.00',
-    cash: '0.00',
-    currency,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -58,15 +43,10 @@ export function createDefaultSyncMeta(): SyncMeta {
 export function createDefaultData(nowIso: string): AppData {
   return {
     settings: createDefaultSettings(nowIso),
-    portfolio: createDefaultPortfolio('EUR', nowIso),
-    positions: [],
-    transactions: [],
-    journal: [],
     lessonProgress: {},
     streak: createEmptyStreak(),
     favorites: [],
     coachMessages: [],
-    snapshots: [],
     contentUpdatedAt: nowIso,
   };
 }

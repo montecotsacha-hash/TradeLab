@@ -11,14 +11,8 @@ export interface Asset {
   category: AssetCategory;
   currency: string;
   precision: number;
-  quantityDecimals: number;
   provider: string;
   providerSymbol: string;
-  simulatable: boolean;
-  /** Prix d'ancrage utilisé uniquement par le moteur de démonstration. */
-  basePrice: number;
-  demoVolatility: number;
-  demoDrift: number;
   description: string;
 }
 
@@ -31,8 +25,6 @@ export type LearningGoalId =
   | 'asset-classes'
   | 'discipline'
   | 'financial-analysis';
-
-export type MarketDataPreference = 'auto' | 'demo';
 
 export interface UserSettings {
   id: 'user';
@@ -47,91 +39,7 @@ export interface UserSettings {
   learningGoals: LearningGoalId[];
   onboardingCompleted: boolean;
   disclaimerAcknowledgedAt: string | null;
-  marketDataMode: MarketDataPreference;
   notificationsLastReadAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Portfolio {
-  id: 'current';
-  initialCapital: string;
-  cash: string;
-  currency: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Position {
-  id: string;
-  assetId: string;
-  quantity: string;
-  /** Prix moyen d'entrée dans la devise de cotation de l'actif. */
-  avgEntryPrice: string;
-  /** Frais d'achat restants imputés à la position, dans la devise du portefeuille. */
-  entryFees: string;
-  /** Coût de revient complet (montant converti + frais), dans la devise du portefeuille. */
-  costBasis: string;
-  openedAt: string;
-  updatedAt: string;
-  status: 'open';
-  stopLoss: string | null;
-  takeProfit: string | null;
-}
-
-export type TransactionType = 'buy' | 'sell';
-export type TradeReason = 'manual' | 'stop_loss' | 'take_profit';
-
-export interface Transaction {
-  id: string;
-  assetId: string;
-  type: TransactionType;
-  quantity: string;
-  /** Prix d'exécution dans la devise de cotation de l'actif. */
-  price: string;
-  priceCurrency: string;
-  amountQuote: string;
-  conversionRate: string;
-  /** Valeur de la quantité échangée dans la devise du portefeuille (hors frais). */
-  amountPortfolio: string;
-  /** Frais simulés, positifs, dans la devise du portefeuille. */
-  fee: string;
-  /** Flux de trésorerie signé dans la devise du portefeuille. */
-  netCashFlow: string;
-  realizedPnl: string;
-  portfolioCurrency: string;
-  date: string;
-  positionId: string;
-  entryPrice: string | null;
-  exitPrice: string | null;
-  holdingDurationMs: number | null;
-  reason: TradeReason;
-  quantityBefore: string;
-  quantityAfter: string;
-  quoteSource: string;
-  quoteMode: QuoteMode;
-  quoteTime: string;
-  quoteIsDemo: boolean;
-}
-
-export interface JournalComment {
-  id: string;
-  text: string;
-  createdAt: string;
-}
-
-export interface JournalEntry {
-  id: string;
-  transactionId: string;
-  reasoning: string;
-  hypothesis: string;
-  objective: string;
-  risk: string;
-  confidence: number | null;
-  learned: string;
-  comments: JournalComment[];
-  screenshotDataUrl: string | null;
-  screenshotName: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -164,15 +72,6 @@ export interface CoachMessage {
   entryId?: string | null;
 }
 
-export interface PortfolioSnapshot {
-  id: string;
-  timestamp: string;
-  totalValue: string;
-  cash: string;
-  positionsValue: string;
-  note?: string;
-}
-
 export interface StreakState {
   /** Série en cours (jours consécutifs avec au moins une leçon validée). */
   current: number;
@@ -186,15 +85,10 @@ export interface StreakState {
 
 export interface AppData {
   settings: UserSettings;
-  portfolio: Portfolio;
-  positions: Position[];
-  transactions: Transaction[];
-  journal: JournalEntry[];
   lessonProgress: Record<string, LessonProgress>;
   streak: StreakState;
   favorites: string[];
   coachMessages: CoachMessage[];
-  snapshots: PortfolioSnapshot[];
   /** Dernière modification des données locales (utilisée par la synchronisation). */
   contentUpdatedAt: string;
 }
@@ -221,9 +115,9 @@ export interface BackupFile {
 
 // ── Marchés ──────────────────────────────────────────────────
 
-export type QuoteMode = 'realtime' | 'delayed' | 'simulated';
+export type QuoteMode = 'realtime' | 'delayed';
 export type QuoteFreshness = 'fresh' | 'delayed' | 'stale' | 'unavailable';
-export type QuoteStatusKind = 'realtime' | 'delayed' | 'simulated' | 'stale' | 'unavailable';
+export type QuoteStatusKind = 'realtime' | 'delayed' | 'stale' | 'unavailable';
 
 export interface MarketQuote {
   assetId: string;
@@ -231,7 +125,7 @@ export interface MarketQuote {
   currency: string;
   symbol: string;
   source: string;
-  /** Heure de collecte de la donnée par le fournisseur / moteur. */
+  /** Heure de collecte de la donnée par le fournisseur. */
   collectedAt: string;
   /** Heure de marché associée à la cotation. */
   quoteTime: string;
@@ -242,7 +136,6 @@ export interface MarketQuote {
    */
   freshnessBasis?: 'quote' | 'collected';
   mode: QuoteMode;
-  isDemo: boolean;
   change?: number | null;
   changePercent?: number | null;
   previousClose?: number | null;
@@ -256,10 +149,8 @@ export interface QuoteStatus {
   kind: QuoteStatusKind;
   label: string;
   detail: string;
-  /** La cotation peut servir à valoriser un portefeuille (fraîche ou différée). */
+  /** La cotation peut servir à afficher un prix (fraîche, différée ou périmée). */
   usable: boolean;
-  /** La cotation est assez fraîche pour exécuter une opération simulée. */
-  executable: boolean;
   ageMs: number | null;
 }
 
@@ -276,18 +167,16 @@ export interface HistoryResult {
   range: ChartRange;
   points: HistoryPoint[];
   source: string;
-  isDemo: boolean;
   mode: QuoteMode;
   currency: string;
   collectedAt: string;
 }
 
 export interface MarketProviderInfo {
-  kind: 'demo' | 'live';
+  kind: 'live' | 'unavailable';
   label: string;
   detail: string;
   source: string;
-  isDemo: boolean;
 }
 
 // ── Formation ────────────────────────────────────────────────
@@ -403,10 +292,6 @@ export interface GlossaryTerm {
 export interface CoachContext {
   level: TradingLevel;
   currency: string;
-  transactions: Transaction[];
-  positions: Position[];
-  portfolioCurrency: string;
-  cash: string;
 }
 
 export interface CoachAnswer {

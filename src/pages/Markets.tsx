@@ -3,7 +3,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Info,
-  Lock,
   RefreshCw,
   Search,
   SearchX,
@@ -141,7 +140,11 @@ export function MarketsPage() {
           <p className="page-heading__sub">Suivez les cours, les variations et la fraîcheur des données de 5 classes d’actifs.</p>
         </div>
         <div className="page-heading__actions">
-          {providerInfo.isDemo ? <DataBadge kind="simulated" label="DONNÉES SIMULÉES" title={providerInfo.detail} /> : <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />}
+          {providerInfo.kind === 'live' ? (
+            <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />
+          ) : (
+            <DataBadge kind="unavailable" label="Cotations indisponibles" title={providerInfo.detail} />
+          )}
           <Button variant="tonal" icon={RefreshCw} loading={refreshing} onClick={() => void handleRefresh()}>
             Actualiser
           </Button>
@@ -150,7 +153,7 @@ export function MarketsPage() {
 
       {!online ? (
         <Callout tone="warning" icon={WifiOff} title="Vous êtes hors ligne">
-          Les dernières cotations chargées restent affichées lorsqu’elles sont encore utilisables. En mode démonstration, les cours simulés continuent de fonctionner localement.
+          Les dernières cotations chargées restent affichées lorsqu’elles sont encore utilisables. Elles seront actualisées au retour du réseau.
         </Callout>
       ) : null}
 
@@ -212,16 +215,16 @@ export function MarketsPage() {
           <span className="category-note__icon" aria-hidden><Info size={18} /></span>
           <div>
             <strong>{activeCategory.label}</strong>
-            <p>{activeCategory.description} {activeCategory.simulationNote}</p>
+            <p>{activeCategory.description}</p>
           </div>
         </div>
       ) : (
         <div className="category-note">
           <span className="category-note__icon" aria-hidden><Info size={18} /></span>
           <div>
-            <strong>Disponibilité des instruments</strong>
+            <strong>Données de marché</strong>
             <p>
-              Seuls les actions, ETF et cryptomonnaies sont simulables au comptant dans cette version. Le Forex, les indices et les matières premières sont suivis mais ne sont pas simulés : aucun levier, CFD ou multiplicateur n’est inventé.
+              Les cours proviennent de la source de marché configurée et peuvent être différés selon le fournisseur. TradeLab ne propose aucune transaction réelle : les fiches servent à observer et comprendre les marchés.
             </p>
           </div>
         </div>
@@ -261,13 +264,6 @@ export function MarketsPage() {
                       <span className="market-card__identity">
                         <strong>{asset.name}</strong>
                         <span className="muted small">{asset.symbol} · {categoryLabel(asset.category)}</span>
-                      </span>
-                      <span className="market-card__tags">
-                        {asset.simulatable ? (
-                          <span className="tag tag--simulable">Simulable</span>
-                        ) : (
-                          <span className="tag tag--track"><Lock size={11} aria-hidden /> Suivi</span>
-                        )}
                       </span>
                     </div>
                     <div className="market-card__price-row">

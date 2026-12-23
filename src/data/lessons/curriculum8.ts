@@ -110,9 +110,9 @@ const lessons: Lesson[] = [
       {
         title: 'Le coût réel d’un aller-retour',
         body: [
-          'Dans TradeLab, 0,10 % sont prélevés à l’achat et 0,10 % à la vente, soit environ 0,20 % pour un aller-retour, auxquels s’ajoutent en conditions réelles le spread et le glissement. Un gain brut inférieur à ces coûts devient une perte nette.',
+          'Prenons l’exemple de 0,10 % prélevés à l’achat et 0,10 % à la vente, soit environ 0,20 % pour un aller-retour, auxquels s’ajoutent en conditions réelles le spread et le glissement. Un gain brut inférieur à ces coûts devient une perte nette.',
         ],
-        bullets: ['Limite = prix contrôlé, exécution incertaine.', 'Marché = exécution rapide, prix incertain.', 'Aller-retour ≥ 0,20 % de coûts dans TradeLab.'],
+        bullets: ['Limite = prix contrôlé, exécution incertaine.', 'Marché = exécution rapide, prix incertain.', 'Aller-retour : environ 0,20 % de coûts avec 0,10 % par ordre.'],
       },
     ],
     example: {
@@ -133,7 +133,7 @@ const lessons: Lesson[] = [
     ),
     quiz: [
       q(
-        'Quel est le coût minimal approximatif d’un aller-retour dans TradeLab (sans compter le spread) ?',
+        'Quel est le coût minimal approximatif d’un aller-retour avec 0,10 % de frais par ordre (sans compter le spread) ?',
         'Environ 0,20 % du montant',
         'Environ 0,10 % du montant',
         'Environ 2 % du montant',
@@ -149,7 +149,7 @@ const lessons: Lesson[] = [
         0,
       ),
     ],
-    summary: ['Ordre limite = prix contrôlé ; ordre au marché = exécution rapide.', 'Un aller-retour coûte au moins environ 0,20 % dans TradeLab.', 'Spread et glissement s’ajoutent en conditions réelles.'],
+    summary: ['Ordre limite = prix contrôlé ; ordre au marché = exécution rapide.', 'Un aller-retour coûte au moins environ 0,20 % avec 0,10 % de frais par ordre.', 'Spread et glissement s’ajoutent en conditions réelles.'],
     keyTerms: [
       { term: 'Ordre limite', definition: 'Ordre qui ne s’exécute qu’à un prix égal ou meilleur que le prix fixé.' },
       { term: 'Glissement', definition: 'Écart entre le prix attendu et le prix réellement exécuté.' },

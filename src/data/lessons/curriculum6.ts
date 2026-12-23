@@ -106,7 +106,7 @@ const lessons: Lesson[] = [
         title: 'Quand l’impôt apparaît-il ?',
         body: [
           'Dans la plupart des systèmes, la plus-value n’est imposable qu’au moment de la vente (ou du rachat), pas quand le cours monte simplement. Les dividendes, eux, peuvent être imposés au moment où ils sont versés.',
-          'Une moins-value peut parfois réduire l’impôt sur les plus-values de l’année, selon les règles locales. Les opérations simulées dans TradeLab ne génèrent évidemment aucune fiscalité réelle.',
+          'Une moins-value peut parfois réduire l’impôt sur les plus-values de l’année, selon les règles locales. Les exemples de ce parcours sont purement pédagogiques et ne génèrent aucune fiscalité réelle.',
         ],
       },
       {

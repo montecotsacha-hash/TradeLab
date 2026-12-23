@@ -14,7 +14,7 @@ describe('Capacités de l’appareil', () => {
     const payload = buildAppSharePayload('https://tradelab-14h1ya.freebuff.site/?utm=1#/academy');
     expect(payload.url).toBe('https://tradelab-14h1ya.freebuff.site/');
     expect(payload.title).toContain('TradeLab');
-    expect(payload.text).toContain('sans risquer d’argent réel');
+    expect(payload.text).toContain('suivi des marchés');
     expect(buildAppSharePayload('https://exemple.test/app?x=1#/home').url).toBe('https://exemple.test/app');
   });
 

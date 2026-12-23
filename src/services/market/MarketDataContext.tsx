@@ -10,31 +10,22 @@ import {
 } from 'react';
 import type {
   AppData,
-  Asset,
   ChartRange,
   HistoryResult,
   MarketProviderInfo,
   MarketQuote,
 } from '../../types';
-import { ASSETS, getAsset } from '../../data/assets';
+import { getAsset } from '../../data/assets';
 import { getQuoteStatus } from '../../domain/quotes';
-import { getRequiredFxPairIds } from '../../domain/currency';
 import { useApp } from '../../state/AppContext';
-import {
-  DEMO_SOURCE,
-  DEMO_SOURCE_DETAIL,
-  getDemoHistory,
-  getDemoQuotes,
-} from './demoProvider';
 import { checkMarketHealth, fetchLiveHistory, fetchLiveQuotes } from './liveClient';
 
-const DEMO_REFRESH_MS = 15_000;
 const LIVE_REFRESH_MS = 60_000;
 const NOW_TICK_MS = 10_000;
 const LIVE_ATTEMPT_COOLDOWN_MS = 8_000;
 const HISTORY_CACHE_MS = 5 * 60_000;
 
-export type ProviderKind = 'resolving' | 'demo' | 'live';
+export type ProviderKind = 'resolving' | 'live' | 'unavailable';
 
 export type HistoryLoadResult = { ok: true; history: HistoryResult } | { ok: false; error: string };
 
@@ -56,27 +47,15 @@ interface MarketDataContextValue {
 
 const MarketDataContext = createContext<MarketDataContextValue | null>(null);
 
-function buildLiveEssentials(data: AppData): string[] {
-  const ids = new Set<string>();
-  const currencies = new Set<string>();
-  for (const position of data.positions) {
-    ids.add(position.assetId);
-    const asset = getAsset(position.assetId);
-    if (asset && asset.currency !== data.portfolio.currency) currencies.add(asset.currency);
-  }
-  for (const currency of currencies) {
-    for (const pairId of getRequiredFxPairIds(currency, data.portfolio.currency)) ids.add(pairId);
-  }
-  for (const favorite of data.favorites) ids.add(favorite);
-  return [...ids].filter((id) => Boolean(getAsset(id)));
+function buildEssentials(data: AppData): string[] {
+  return [...new Set(data.favorites)].filter((id) => Boolean(getAsset(id)));
 }
 
 const FALLBACK_PROVIDER_INFO: MarketProviderInfo = {
-  kind: 'demo',
+  kind: 'unavailable',
   label: 'Initialisation…',
   detail: 'Détermination de la source de cotations.',
-  source: DEMO_SOURCE,
-  isDemo: true,
+  source: 'Aucune source',
 };
 
 export function MarketDataProvider({ children }: { children: ReactNode }) {
@@ -164,7 +143,7 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
     }
   }, [commitErrors, commitQuotes]);
 
-  // 1. Détermination de la source (démonstration ou API via serveur).
+  // 1. Détermination de la source de cotations (API via serveur ou accès public direct).
   useEffect(() => {
     if (!hydrated) return;
     let cancelled = false;
@@ -188,79 +167,51 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
     setLastRefreshAt(null);
     setNow(Date.now());
 
-    const mode = data.settings.marketDataMode;
-
     const resolve = async () => {
-      let kind: 'demo' | 'live' = 'demo';
-      let info: MarketProviderInfo;
-
-      if (mode === 'demo') {
-        info = {
-          kind: 'demo',
-          label: 'Mode démonstration',
-          detail: 'Mode démonstration forcé dans les paramètres. Toutes les cotations sont simulées.',
-          source: DEMO_SOURCE,
-          isDemo: true,
-        };
-      } else {
-        const health = await checkMarketHealth();
-        if (cancelled || epoch !== epochRef.current) return;
-        if (health.ok) {
-          kind = 'live';
-          const providerId = health.health.provider ?? '';
-          info = {
-            kind: 'live',
-            label: providerId === 'direct' ? 'Crypto & Forex réels' : 'Cotations réelles',
-            detail: health.health.message ?? 'Cotations fournies par la source de marché configurée.',
-            source: health.health.source ?? (providerId === 'twelvedata' ? 'Twelve Data' : 'Yahoo Finance'),
-            isDemo: false,
-          };
-        } else {
-          kind = 'demo';
-          info = {
-            kind: 'demo',
-            label: 'Mode démonstration',
-            detail: `${health.reason} Les cotations sont simulées par TradeLab.`,
-            source: DEMO_SOURCE,
-            isDemo: true,
-          };
-        }
-      }
-
+      const health = await checkMarketHealth();
       if (cancelled || epoch !== epochRef.current) return;
-      providerKindRef.current = kind;
-      setProviderKind(kind);
-      setProviderInfo(info);
+
+      if (health.ok) {
+        const providerId = health.health.provider ?? '';
+        providerKindRef.current = 'live';
+        setProviderKind('live');
+        setProviderInfo({
+          kind: 'live',
+          label: providerId === 'direct' ? 'Crypto & Forex réels' : 'Cotations réelles',
+          detail: health.health.message ?? 'Cotations fournies par la source de marché configurée.',
+          source: health.health.source ?? (providerId === 'twelvedata' ? 'Twelve Data' : 'Yahoo Finance'),
+        });
+      } else {
+        providerKindRef.current = 'unavailable';
+        setProviderKind('unavailable');
+        setProviderInfo({
+          kind: 'unavailable',
+          label: 'Cotations indisponibles',
+          detail: health.reason,
+          source: 'Aucune source',
+        });
+      }
     };
 
     void resolve();
     return () => {
       cancelled = true;
     };
-  }, [hydrated, data.settings.marketDataMode]);
+  }, [hydrated]);
 
-  // 2. Chargement initial des cotations pour la source retenue.
+  // 2. Chargement initial des cotations.
   useEffect(() => {
     if (!hydrated || providerKind === 'resolving') return;
     let cancelled = false;
     const epoch = epochRef.current;
 
     const load = async () => {
-      if (providerKind === 'demo') {
-        const nowMs = Date.now();
-        const next = getDemoQuotes(nowMs);
-        if (cancelled || epoch !== epochRef.current) return;
-        commitQuotes(next);
-        commitErrors({});
-        setLastRefreshAt(new Date(nowMs).toISOString());
-        setFetchError(null);
-        setNow(nowMs);
+      if (providerKind !== 'live') {
         readyRef.current = true;
         setReady(true);
         return;
       }
-
-      const essentials = buildLiveEssentials(dataRef.current);
+      const essentials = buildEssentials(dataRef.current);
       if (essentials.length > 0) {
         await loadLiveIds(essentials, epoch);
       }
@@ -279,55 +230,26 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
   const refreshQuotes = useCallback(
     async (assetIds?: string[]) => {
       const kind = providerKindRef.current;
-      if (kind === 'resolving') return;
-
-      if (kind === 'demo') {
-        const assets: Asset[] =
-          assetIds && assetIds.length > 0
-            ? assetIds.map((id) => getAsset(id)).filter((asset): asset is Asset => Boolean(asset))
-            : ASSETS;
-        if (assets.length === 0) return;
-        const nowMs = Date.now();
-        const freshQuotes = getDemoQuotes(nowMs, assets);
-        const nextQuotes = { ...quotesRef.current, ...freshQuotes };
-        commitQuotes(nextQuotes);
-        const nextErrors = { ...errorsRef.current };
-        for (const asset of assets) delete nextErrors[asset.id];
-        commitErrors(nextErrors);
-        setLastRefreshAt(new Date(nowMs).toISOString());
-        setFetchError(null);
-        setNow(nowMs);
+      if (kind !== 'live') {
+        setNow(Date.now());
         return;
       }
-
-      const ids = assetIds && assetIds.length > 0 ? assetIds : buildLiveEssentials(dataRef.current);
+      const ids = assetIds && assetIds.length > 0 ? assetIds : buildEssentials(dataRef.current);
       if (ids.length === 0) {
         setNow(Date.now());
         return;
       }
       await loadLiveIds(ids, epochRef.current);
     },
-    [commitErrors, commitQuotes, loadLiveIds],
+    [loadLiveIds],
   );
 
-  // 4. Chargement à la demande (fiche actif, ticket, nouveau favori).
+  // 4. Chargement à la demande (fiche actif, nouveau favori).
   const ensureQuotes = useCallback(
     async (rawIds: string[]) => {
       const ids = [...new Set(rawIds)].filter((id) => Boolean(getAsset(id)));
       if (ids.length === 0) return;
-      const kind = providerKindRef.current;
-      if (kind === 'resolving') return;
-
-      if (kind === 'demo') {
-        const missing = ids.filter((id) => !quotesRef.current[id]);
-        if (missing.length === 0) return;
-        const assets = missing.map((id) => getAsset(id)).filter((asset): asset is Asset => Boolean(asset));
-        const nowMs = Date.now();
-        const nextQuotes = { ...quotesRef.current, ...getDemoQuotes(nowMs, assets) };
-        commitQuotes(nextQuotes);
-        setNow(nowMs);
-        return;
-      }
+      if (providerKindRef.current !== 'live') return;
 
       const nowMs = Date.now();
       const toFetch = ids.filter((id) => {
@@ -342,18 +264,18 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
       });
       if (toFetch.length > 0) await loadLiveIds(toFetch, epochRef.current);
     },
-    [commitQuotes, loadLiveIds],
+    [loadLiveIds],
   );
 
   const getHistory = useCallback(async (assetId: string, range: ChartRange): Promise<HistoryLoadResult> => {
     const asset = getAsset(assetId);
     if (!asset) return { ok: false, error: 'Actif introuvable dans le catalogue.' };
     const kind = providerKindRef.current;
-    if (kind === 'demo') {
-      return { ok: true, history: getDemoHistory(assetId, range, Date.now()) };
-    }
     if (kind !== 'live') {
-      return { ok: false, error: 'Source de cotations en cours d’initialisation.' };
+      return {
+        ok: false,
+        error: kind === 'resolving' ? 'Source de cotations en cours d’initialisation.' : 'Source de cotations indisponible.',
+      };
     }
     const key = `${assetId}:${range}`;
     const nowMs = Date.now();
@@ -366,26 +288,24 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
-  // 5. Rafraîchissement automatique (15 s en démo, 60 s en API) + événements système.
+  // 5. Rafraîchissement automatique (60 s) + événements système.
   useEffect(() => {
     if (!ready || providerKind === 'resolving') return;
-    const intervalMs = providerKind === 'demo' ? DEMO_REFRESH_MS : LIVE_REFRESH_MS;
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      if (providerKind === 'live' && typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       void refreshQuotes();
-    }, intervalMs);
+    }, LIVE_REFRESH_MS);
 
     const handleVisibility = () => {
       if (document.visibilityState !== 'visible') return;
       setNow(Date.now());
-      if (providerKind === 'live' && typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       void refreshQuotes();
     };
     const handleOnline = () => {
-      if (providerKind === 'live') void refreshQuotes();
-      else void refreshQuotes();
+      void refreshQuotes();
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
@@ -403,8 +323,8 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer);
   }, []);
 
-  // 7. En mode API, charger les nouvelles positions / favoris / paires nécessaires.
-  const essentials = useMemo(() => buildLiveEssentials(data), [data.positions, data.favorites, data.portfolio.currency]);
+  // 7. Charger les nouveaux favoris.
+  const essentials = useMemo(() => buildEssentials(data), [data.favorites]);
   const essentialsKey = essentials.join(',');
   useEffect(() => {
     if (providerKind !== 'live' || !ready) return;
@@ -453,5 +373,3 @@ export function useMarketData(): MarketDataContextValue {
   if (!context) throw new Error('useMarketData doit être utilisé dans MarketDataProvider.');
   return context;
 }
-
-export { DEMO_SOURCE_DETAIL };

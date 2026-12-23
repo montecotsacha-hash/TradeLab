@@ -232,16 +232,7 @@ export function CoachPage({ lessonId, draft = null }: { lessonId: string | null;
   const lesson = lessonId ? getLesson(lessonId) : undefined;
   const activeLessonId = lesson ? lesson.id : null;
 
-  const sells = useMemo(() => data.transactions.filter((tx) => tx.type === 'sell'), [data.transactions]);
-  const suggestions = useMemo(() => {
-    const base = getCoachSuggestions(level, activeLessonId);
-    if (activeLessonId) return base;
-    const extras: string[] = [];
-    if (sells.some((tx) => Number(tx.realizedPnl) < 0)) extras.push('Pourquoi mon opération est-elle perdante ?');
-    if (sells.some((tx) => Number(tx.realizedPnl) > 0)) extras.push('Pourquoi mon opération est-elle gagnante ?');
-    if (!extras.some((item) => item.includes('perdante'))) extras.push('Pourquoi mon opération est-elle perdante ?');
-    return [...new Set([...base, ...extras])].slice(0, 6);
-  }, [level, activeLessonId, sells]);
+  const suggestions = useMemo(() => getCoachSuggestions(level, activeLessonId), [level, activeLessonId]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: document.documentElement.dataset.motion === 'reduced' ? 'auto' : 'smooth', block: 'end' });
@@ -280,11 +271,7 @@ export function CoachPage({ lessonId, draft = null }: { lessonId: string | null;
     if (!question) return;
     const answer = askCoach(question, {
       level,
-      currency: data.portfolio.currency,
-      transactions: data.transactions,
-      positions: data.positions,
-      portfolioCurrency: data.portfolio.currency,
-      cash: data.portfolio.cash,
+      currency: data.settings.currency,
     });
     actions.appendCoachMessage({ role: 'user', content: question });
     actions.appendCoachMessage({
@@ -375,7 +362,7 @@ export function CoachPage({ lessonId, draft = null }: { lessonId: string | null;
             <span className="coach-welcome__icon" aria-hidden><Bot size={30} /></span>
             <h2 className="coach-welcome__title">Bonjour, je suis TradeCoach 👋</h2>
             <p className="coach-welcome__text">
-              Je peux expliquer une notion, détailler un calcul ou vous aider à relire une opération simulée de votre journal. Choisissez une question ci-dessous ou écrivez la vôtre.
+              Je peux expliquer une notion, détailler un calcul ou vous aider à interpréter une donnée de marché. Choisissez une question ci-dessous ou écrivez la vôtre.
             </p>
             <Callout tone="info" icon={ShieldCheck}>
               {COACH_DISCLAIMER}
@@ -466,13 +453,13 @@ export function CoachPage({ lessonId, draft = null }: { lessonId: string | null;
         <IconButton label="Envoyer la question" icon={Send} variant="filled" type="submit" disabled={input.trim() === ''} />
       </form>
       <p className="coach-footnote">
-        TradeCoach fonctionne entièrement sur cet appareil à partir d’une base pédagogique locale et de votre journal. Il ne donne pas de conseil personnalisé, ne prédit pas les cours et n’invente pas de source. Entrée pour envoyer · Maj+Entrée pour un retour à la ligne.
+        TradeCoach fonctionne entièrement sur cet appareil à partir d’une base pédagogique locale. Il ne donne pas de conseil personnalisé, ne prédit pas les cours et n’invente pas de source. Entrée pour envoyer · Maj+Entrée pour un retour à la ligne.
       </p>
 
       <ConfirmDialog
         open={confirmClear}
         title="Effacer la conversation ?"
-        message="Tous les messages échangés avec TradeCoach seront supprimés de cet appareil. Vos opérations, annotations et votre progression Academy ne sont pas concernées."
+        message="Tous les messages échangés avec TradeCoach seront supprimés de cet appareil. Votre progression Academy, vos favoris et vos préférences ne sont pas concernés."
         confirmLabel="Effacer la conversation"
         cancelLabel="Annuler"
         tone="danger"

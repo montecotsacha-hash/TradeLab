@@ -1,51 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { CoachContext, Transaction } from '../../types';
+import type { CoachContext } from '../../types';
 import { askCoach, getCoachSuggestions } from './coachEngine';
 import { COURSE_BADGES, COURSE_MODULES, LESSONS, TOTAL_LESSONS } from '../../data/course';
 import { detectGlossaryTerms, GLOSSARY } from '../../data/glossary';
 import { getGlossaryTermByName } from '../../data/glossary';
 
-const NOW_ISO = '2026-06-15T12:00:00.000Z';
-
 function context(overrides: Partial<CoachContext> = {}): CoachContext {
   return {
     level: 'beginner',
     currency: 'EUR',
-    transactions: [],
-    positions: [],
-    portfolioCurrency: 'EUR',
-    cash: '10000.00',
     ...overrides,
-  };
-}
-
-function losingTransaction(): Transaction {
-  return {
-    id: 'tx_loss',
-    assetId: 'btc',
-    type: 'sell',
-    quantity: '0.1',
-    price: '48000',
-    priceCurrency: 'USD',
-    amountQuote: '4800',
-    conversionRate: '0.92',
-    amountPortfolio: '4416.00',
-    fee: '4.42',
-    netCashFlow: '4411.58',
-    realizedPnl: '-93.42',
-    portfolioCurrency: 'EUR',
-    date: NOW_ISO,
-    positionId: 'pos_1',
-    entryPrice: '50000',
-    exitPrice: '48000',
-    holdingDurationMs: 3600000,
-    reason: 'stop_loss',
-    quantityBefore: '0.1',
-    quantityAfter: '0',
-    quoteSource: 'Test',
-    quoteMode: 'simulated',
-    quoteTime: NOW_ISO,
-    quoteIsDemo: true,
   };
 }
 
@@ -98,26 +62,16 @@ describe('TradeCoach — réponses pédagogiques locales', () => {
     }
   });
 
-  it('analyse la dernière opération perdante à partir du journal local', () => {
-    const answer = askCoach(
-      'Explique pourquoi mon opération simulée est perdante.',
-      context({ level: 'intermediate', transactions: [losingTransaction()] }),
-    );
-    expect(answer.entryId).toBe('perte-operation');
-    expect(answer.title).toBe('Pourquoi mon opération est perdante ?');
-    expect(answer.content).toContain('Bitcoin');
-    expect(answer.content).toContain('−93,42');
-    expect(answer.content).toContain('stop-loss');
-    expect(answer.content).toContain('**Hypothèses**');
-    expect(answer.content).toContain('**Incertitudes et limites**');
-    expect(answer.followUps).toContain('À quoi sert un stop-loss ?');
-  });
+  it('présente l’application et les sources de données sans mécanisme de simulation', () => {
+    const app = askCoach('Comment fonctionne TradeLab ?', context());
+    expect(app.entryId).toBe('application-tradelab');
+    expect(app.content).toContain('Accueil, Marchés et Academy');
+    expect(app.content).not.toContain('DONNÉES SIMULÉES');
 
-  it('reste honnête quand le journal ne contient aucune perte', () => {
-    const answer = askCoach('Pourquoi mon opération est perdante ?', context());
-    expect(answer.entryId).toBe('perte-operation');
-    expect(answer.content).toContain('aucune vente en perte');
-    expect(answer.content).toContain('cours actuels inventés');
+    const data = askCoach('Quelle est la source des données de marché ?', context());
+    expect(data.entryId).toBe('donnees-marche');
+    expect(data.content.toLowerCase()).toContain('différé');
+    expect(data.content).toContain('Indisponible');
   });
 
   it('répond aux définitions du glossaire et aux reprises de leçons', () => {

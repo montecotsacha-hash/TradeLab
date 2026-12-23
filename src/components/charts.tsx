@@ -10,9 +10,8 @@ import {
   YAxis,
 } from 'recharts';
 import { RefreshCw } from 'lucide-react';
-import type { Asset, ChartRange, HistoryResult, PortfolioSnapshot } from '../types';
+import type { Asset, ChartRange, HistoryResult } from '../types';
 import { useMarketData } from '../services/market/MarketDataContext';
-import { filterSnapshots } from '../domain/valuation';
 import { formatDateMedium, formatDateShort, formatMoney, formatPercent, formatPrice, formatTime } from '../domain/format';
 import { AnimatedNumber, Button, DataBadge, EmptyState, SegmentedButtons, Skeleton, cx } from './ui';
 
@@ -181,8 +180,8 @@ export function PriceChart({ asset }: { asset: Asset }) {
         <div className="price-chart__meta">
           {history ? (
             <DataBadge
-              kind={history.isDemo ? 'simulated' : history.mode === 'realtime' ? 'realtime' : 'delayed'}
-              label={history.isDemo ? 'DONNÉES SIMULÉES' : history.mode === 'realtime' ? 'Temps réel' : 'Différé'}
+              kind={history.mode === 'realtime' ? 'realtime' : 'delayed'}
+              label={history.mode === 'realtime' ? 'Temps réel' : 'Différé'}
               compact
             />
           ) : null}
@@ -284,7 +283,7 @@ export function PriceChart({ asset }: { asset: Asset }) {
           </motion.div>
           {history ? (
             <p className="price-chart__source">
-              Source : {history.source} · {history.isDemo ? 'DONNÉES SIMULÉES' : 'Données de marché'} · collecté le {formatDateMedium(history.collectedAt)} à{' '}
+              Source : {history.source} · Données de marché · collecté le {formatDateMedium(history.collectedAt)} à{' '}
               {formatTime(history.collectedAt)}
             </p>
           ) : null}
@@ -301,182 +300,6 @@ function CalloutInline({ error, onRetry }: { error: string; onRetry: () => void 
       <Button variant="tonal" size="sm" icon={RefreshCw} onClick={onRetry}>
         Réessayer
       </Button>
-    </div>
-  );
-}
-
-// ── Courbe de performance du portefeuille ───────────────────────────────────
-
-export type PortfolioRange = '24H' | '7D' | '30D' | '3M' | '1Y' | 'ALL';
-
-const PORTFOLIO_RANGES: { value: PortfolioRange; label: string }[] = [
-  { value: '24H', label: '24 h' },
-  { value: '7D', label: '7 j' },
-  { value: '30D', label: '30 j' },
-  { value: '3M', label: '3 mois' },
-  { value: '1Y', label: '1 an' },
-  { value: 'ALL', label: 'Depuis le début' },
-];
-
-export function PortfolioChart({
-  snapshots,
-  currency,
-  currentValue,
-  range,
-  onRangeChange,
-  now,
-}: {
-  snapshots: PortfolioSnapshot[];
-  currency: string;
-  currentValue: string;
-  range: PortfolioRange;
-  onRangeChange: (range: PortfolioRange) => void;
-  now: number;
-}) {
-  const filtered = useMemo(() => filterSnapshots(snapshots, range, now), [snapshots, range, now]);
-  const current = Number(currentValue);
-  // Horodatage arrondi à la minute : évite de redessiner la courbe à chaque tick d'horloge de 10 s.
-  const nowMinute = Math.floor(now / 60_000) * 60_000;
-  // La courbe se termine toujours sur la valeur actuelle du portefeuille, y compris après une vente totale.
-  const data = useMemo(() => {
-    const points = filtered.map((snapshot) => ({ time: Date.parse(snapshot.timestamp), value: Number(snapshot.totalValue) }));
-    if (Number.isFinite(current) && current >= 0) {
-      const lastPoint = points[points.length - 1];
-      const currentTime = lastPoint ? Math.max(nowMinute, lastPoint.time + 1) : nowMinute;
-      if (!lastPoint || lastPoint.value !== current) {
-        points.push({ time: currentTime, value: current });
-      }
-    }
-    return points;
-  }, [filtered, current, nowMinute]);
-  const lastSnapshot = filtered[filtered.length - 1] ?? null;
-  const baseValue = Number(snapshots[0]?.totalValue ?? 0);
-  const startValue = data[0]?.value ?? baseValue;
-  // Sans aucun relevé sur la période, aucune performance n'est affichée (pas de « 0 % » trompeur).
-  const performance = filtered.length > 0 && startValue > 0 ? ((current - startValue) / startValue) * 100 : null;
-  const axisValues = data.map((item) => item.value);
-  const axisSpan = Math.max(...axisValues) - Math.min(...axisValues);
-  const axisDecimals = axisSpan < 10 ? 2 : axisSpan < 200 ? 1 : 0;
-  const reduced =
-    typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
-  const hasLivePoint = data.length > filtered.length;
-
-  return (
-    <div className="portfolio-chart">
-      <div className="portfolio-chart__head">
-        <div>
-          {performance !== null ? (
-            <p className={cx('portfolio-chart__perf num', performance >= 0 ? 'tone-positive' : 'tone-negative')}>
-              {formatPercent(performance, { signed: true })}
-              <span className="portfolio-chart__perf-label"> sur la période sélectionnée</span>
-            </p>
-          ) : (
-            <p className="portfolio-chart__perf muted">La performance s’affichera après plusieurs relevés.</p>
-          )}
-        </div>
-        <div className="chip-row chip-row--scroll" role="group" aria-label="Période du graphique de performance">
-          {PORTFOLIO_RANGES.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={cx('chip chip--filter', range === option.value && 'is-selected')}
-              aria-pressed={range === option.value}
-              onClick={() => onRangeChange(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {data.length < 2 ? (
-        <div className="portfolio-chart__empty">
-          <EmptyState
-            compact
-            icon={RefreshCw}
-            title="Historique en construction"
-            description="TradeLab enregistre automatiquement la valeur de votre portefeuille après chaque opération et à intervalles réguliers. La courbe apparaîtra dès le deuxième relevé."
-          />
-          <p className="portfolio-chart__current">
-            Valeur actuelle : <AnimatedNumber value={current} format={(value) => formatMoney(value, currency)} />
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="portfolio-chart__canvas" role="img" aria-label="Évolution de la valeur du portefeuille">
-            <ResponsiveContainer width="100%" height={240}>
-              <AreaChart key={`${range}-${data.length}`} data={data} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="portfolioFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--md-primary)" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="var(--md-primary)" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="var(--md-outline-variant)" strokeDasharray="3 6" vertical={false} opacity={0.55} />
-                <XAxis
-                  dataKey="time"
-                  type="number"
-                  scale="time"
-                  domain={['dataMin', 'dataMax']}
-                  tickFormatter={(value) =>
-                    range === '24H'
-                      ? formatTime(Number(value))
-                      : new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' }).format(new Date(Number(value)))
-                  }
-                  tick={{ fill: 'var(--md-on-surface-variant)', fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  minTickGap={44}
-                />
-                <YAxis
-                  dataKey="value"
-                  domain={['auto', 'auto']}
-                  tickFormatter={(value) => formatMoney(Number(value), currency, { decimals: axisDecimals })}
-                  tick={{ fill: 'var(--md-on-surface-variant)', fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={88}
-                  orientation="right"
-                />
-                <Tooltip
-                  cursor={{ stroke: 'var(--md-outline)', strokeDasharray: '4 4' }}
-                  contentStyle={{
-                    background: 'var(--md-inverse-surface)',
-                    color: 'var(--md-inverse-on-surface)',
-                    border: 'none',
-                    borderRadius: 14,
-                    fontSize: 12,
-                    padding: '8px 12px',
-                  }}
-                  labelStyle={{ color: 'var(--md-inverse-on-surface)', opacity: 0.75, marginBottom: 2 }}
-                  labelFormatter={(_label, payload) => {
-                    const time = payload?.[0]?.payload?.time;
-                    return typeof time === 'number' ? `${formatDateMedium(time)} · ${formatTime(time)}` : '';
-                  }}
-                  formatter={(value) => [formatMoney(Number(value), currency), 'Valeur totale']}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke="var(--md-primary)"
-                  strokeWidth={2.4}
-                  fill="url(#portfolioFill)"
-                  activeDot={{ r: 5, strokeWidth: 0 }}
-                  dot={false}
-                  isAnimationActive={!reduced}
-                  animationDuration={850}
-                  animationEasing="ease-out"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="portfolio-chart__note">
-            {lastSnapshot
-              ? `${hasLivePoint ? 'Valeur actuelle : ' : 'Dernier relevé : '}${formatDateMedium(hasLivePoint ? now : Date.parse(lastSnapshot.timestamp))} à ${formatTime(hasLivePoint ? now : Date.parse(lastSnapshot.timestamp))}. Les relevés sont automatiques ; les performances passées ne préjugent pas des résultats futurs.`
-              : 'Les performances passées ne préjugent pas des résultats futurs.'}
-          </p>
-        </>
-      )}
     </div>
   );
 }

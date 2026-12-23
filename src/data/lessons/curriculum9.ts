@@ -171,7 +171,7 @@ const lessons: Lesson[] = [
       {
         title: 'Frais et fréquence',
         body: [
-          'Chaque aller-retour coûte environ 0,20 % dans TradeLab (hors spread), et bien davantage en conditions réelles avec le glissement. Répétés souvent, ces coûts peuvent dépasser le gain de la stratégie. Les frais de gestion annuels pèsent aussi sur le rendement composé.',
+          'Chaque aller-retour coûte environ 0,20 % avec 0,10 % de frais par ordre (hors spread), et bien davantage en conditions réelles avec le glissement. Répétés souvent, ces coûts peuvent dépasser le gain de la stratégie. Les frais de gestion annuels pèsent aussi sur le rendement composé.',
         ],
       },
       {
@@ -307,15 +307,15 @@ const lessons: Lesson[] = [
       {
         title: 'Le tester avant de le suivre',
         body: [
-          'Avant d’appliquer le plan en réel (ou en simulation avancée), vérifiez-le sur des exemples passés et calculez l’espérance après frais. Commencez petit, mesurez, puis ajustez uniquement après un échantillon suffisant.',
+          'Avant d’appliquer le plan en réel, vérifiez-le sur des exemples passés et calculez l’espérance après frais. Commencez petit, mesurez, puis ajustez uniquement après un échantillon suffisant.',
         ],
         bullets: ['Entrée, stop, objectif, taille, risque : écrits.', 'Routine et journal font partie du plan.', 'Ajuster après un échantillon suffisant, pas après chaque perte.'],
       },
     ],
     example: {
-      title: 'Exemple : plan d’un étudiant de TradeLab',
+      title: 'Exemple : plan d’un étudiant',
       body: [
-        '« Je simule sur les actions et ETF uniquement. J’entre sur cassure confirmée avec volume, stop sous la figure, risque 1 % du capital, objectif au moins 2 fois le risque. Deux opérations maximum par jour, pause après une perte, journal obligatoire. »',
+        '« Je trade sur les actions et ETF uniquement. J’entre sur cassure confirmée avec volume, stop sous la figure, risque 1 % du capital, objectif au moins 2 fois le risque. Deux opérations maximum par jour, pause après une perte, journal obligatoire. »',
         'Ce plan est simple, vérifiable et mesurable : chaque trade peut être jugé comme conforme ou non.',
       ],
       takeaway: 'Un plan complet n’est pas complexe : il est clair, écrit et vérifiable.',
@@ -363,14 +363,14 @@ const lessons: Lesson[] = [
       {
         title: 'Une routine simple et tenable',
         body: [
-          'Choisissez un créneau court mais régulier : par exemple dix minutes par jour pour réviser une leçon, mettre à jour le journal ou tester une opération en simulation. La régularité compte plus que l’intensité : c’est ce qui construit la série.',
+          'Choisissez un créneau court mais régulier : par exemple dix minutes par jour pour réviser une leçon, mettre à jour votre journal ou analyser un exemple de marché. La régularité compte plus que l’intensité : c’est ce qui construit la série.',
           'Avant chaque séance : vérifiez le contexte du marché, relisez votre plan et fixez un nombre maximal d’opérations. Après : notez le respect du plan, pas seulement le résultat.',
         ],
       },
       {
         title: 'Continuer à progresser',
         body: [
-          'Refaites les quiz des leçons difficiles, utilisez le simulateur sans risquer d’argent réel, interrogez TradeCoach sur vos opérations et notre objectif reste pédagogique : aucun signal, aucune promesse de gain.',
+          'Refaites les quiz des leçons difficiles, relisez les fiches d’actifs pour observer les marchés, interrogez TradeCoach sur les notions qui vous résistent : notre objectif reste pédagogique, aucun signal, aucune promesse de gain.',
           'Les marchés changent de régime. Ce qui fonctionne aujourd’hui doit être réévalué régulièrement avec des statistiques honnêtes et un risque toujours contrôlé.',
         ],
         bullets: ['La régularité construit la série et les compétences.', 'Noter le respect du plan, pas seulement le gain.', 'Réévaluer la stratégie quand le marché change de régime.'],
@@ -402,15 +402,15 @@ const lessons: Lesson[] = [
         0,
       ),
       q(
-        'Quel est le bon usage du simulateur après le parcours ?',
-        'Tester et mesurer ses règles sans risquer d’argent réel, en tenant un journal',
+        'Quel est le bon usage de TradeCoach après le parcours ?',
+        'Réviser les notions et clarifier les données de marché, sans attendre de signal',
         'Multiplier les opérations sans plan pour aller vite',
-        'Considérer les gains simulés comme un revenu garanti',
-        'Le simulateur est un outil d’entraînement sans risque, pas une promesse de performance réelle.',
+        'Considérer les gains passés comme un revenu garanti',
+        'TradeCoach est un assistant pédagogique local, pas une source de recommandation.',
         0,
       ),
     ],
-    summary: ['La progression continue repose sur une routine régulière.', 'Le journal et la revue hebdomadaire guident les ajustements.', 'Le simulateur reste un outil pédagogique sans risque réel.'],
+    summary: ['La progression continue repose sur une routine régulière.', 'Le journal et la revue hebdomadaire guident les ajustements.', 'La régularité, le journal et la revue hebdomadaire restent les piliers du progrès.'],
     keyTerms: [
       { term: 'Série (streak)', definition: 'Nombre de jours consécutifs avec au moins une leçon validée.' },
       { term: 'Revue de performance', definition: 'Analyse régulière de son journal et de ses statistiques pour améliorer ses décisions.' },

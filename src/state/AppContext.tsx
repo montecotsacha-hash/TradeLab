@@ -12,23 +12,12 @@ import type {
   AppData,
   AssetCategory,
   CoachMessage,
-  JournalComment,
-  JournalEntry,
   LearningGoalId,
-  Position,
   SyncMeta,
   TradingLevel,
   UserSettings,
 } from '../types';
 import { ASSET_MAP, SUPPORTED_CURRENCIES } from '../data/assets';
-import { parseDecimalInput, moneyString } from '../domain/decimal';
-import { buildSnapshot, updatePositionLevels as updateLevelsDomain } from '../domain/trading';
-import {
-  applyTradeCommand,
-  type TradeCommand,
-  type TradeError,
-  type TradeExecution,
-} from '../domain/trading';
 import { parseHexColor, DEFAULT_ACCENT } from '../theme/scheme';
 import { createId } from '../utils/id';
 import {
@@ -69,19 +58,6 @@ export interface OnboardingInput {
   interestedMarkets: AssetCategory[];
   level: TradingLevel;
   learningGoals: LearningGoalId[];
-  initialCapital: string;
-}
-
-export interface JournalPatch {
-  reasoning?: string;
-  hypothesis?: string;
-  objective?: string;
-  risk?: string;
-  learned?: string;
-  confidence?: number | null;
-  comments?: JournalComment[];
-  screenshotDataUrl?: string | null;
-  screenshotName?: string | null;
 }
 
 export interface NewCoachMessageInput {
@@ -92,9 +68,6 @@ export interface NewCoachMessageInput {
   lessonId?: string | null;
   entryId?: string | null;
 }
-
-export type TradeActionResult = { ok: true; execution: TradeExecution } | { ok: false; error: TradeError };
-export type LevelUpdateResult = { ok: true; position: Position } | { ok: false; error: TradeError };
 
 export type SyncOutcomeStatus =
   | 'up-to-date'
@@ -116,24 +89,14 @@ export interface SyncOutcome {
 export interface AppActions {
   completeOnboarding: (input: OnboardingInput) => void;
   updateSettings: (patch: Partial<Omit<UserSettings, 'id' | 'createdAt' | 'updatedAt' | 'onboardingCompleted' | 'currency'>>) => void;
-  changeCurrencyAndResetPortfolio: (currency: string) => boolean;
-  resetPortfolio: () => void;
+  changeCurrency: (currency: string) => boolean;
   resetAcademy: () => void;
   resetApp: () => Promise<void>;
   addFavorite: (assetId: string) => void;
   removeFavorite: (assetId: string) => void;
   toggleFavorite: (assetId: string) => boolean;
-  applyTrade: (command: TradeCommand) => TradeActionResult;
-  updatePositionLevels: (
-    positionId: string,
-    levels: { stopLoss: string | null; takeProfit: string | null },
-    referencePrice: string | null,
-  ) => LevelUpdateResult;
-  recordSnapshot: (totalValue: string, cash: string, positionsValue: string, note?: string) => void;
   touchLesson: (lessonId: string) => void;
   recordQuizAttempt: (lessonId: string, score: number, passed: boolean) => StreakAttemptOutcome;
-  saveJournalEntry: (transactionId: string, patch: JournalPatch) => JournalEntry | null;
-  clearJournalAnnotations: (transactionId: string) => void;
   appendCoachMessage: (input: NewCoachMessageInput) => CoachMessage;
   clearCoachHistory: () => void;
   importBackupData: (data: AppData) => void;
@@ -161,31 +124,6 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 function cleanText(value: string | undefined, maxLength = 4000): string {
   return (value ?? '').trim().slice(0, maxLength);
-}
-
-function cleanConfidence(value: number | null | undefined): number | null {
-  if (value === null || value === undefined) return null;
-  if (!Number.isInteger(value) || value < 1 || value > 5) return null;
-  return value;
-}
-
-function cleanScreenshot(dataUrl: string | null | undefined): string | null {
-  if (!dataUrl) return null;
-  if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/') && dataUrl.length <= 6_000_000) {
-    return dataUrl;
-  }
-  return null;
-}
-
-function cleanComments(comments: JournalComment[] | undefined, fallback: JournalComment[], nowIso: string): JournalComment[] {
-  const source = comments ?? fallback;
-  return source
-    .map((comment) => ({
-      id: comment.id || createId('comment'),
-      text: cleanText(comment.text, 2000),
-      createdAt: comment.createdAt || nowIso,
-    }))
-    .filter((comment) => comment.text.length > 0);
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -303,11 +241,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!hydratedRef.current) return;
       const nowIso = new Date().toISOString();
       const currency = (SUPPORTED_CURRENCIES as readonly string[]).includes(input.currency) ? input.currency : 'EUR';
-      const parsedCapital = parseDecimalInput(input.initialCapital);
-      const safeCapital =
-        parsedCapital && parsedCapital.isFinite() && parsedCapital.gte(100) && parsedCapital.lte(10_000_000)
-          ? moneyString(parsedCapital)
-          : moneyString(10000);
       const current = dataRef.current;
       const settings: UserSettings = {
         ...current.settings,
@@ -320,23 +253,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         disclaimerAcknowledgedAt: nowIso,
         updatedAt: nowIso,
       };
-      const portfolio = {
-        id: 'current' as const,
-        initialCapital: safeCapital,
-        cash: safeCapital,
-        currency,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      const snapshot = buildSnapshot(createId('snap'), nowIso, safeCapital, safeCapital, '0.00', 'Capital initial');
       commitData({
         ...current,
         settings,
-        portfolio,
-        positions: [],
-        transactions: [],
-        journal: [],
-        snapshots: [snapshot],
         contentUpdatedAt: nowIso,
       });
       void requestPersistentStorage();
@@ -356,9 +275,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (patch.level !== undefined && ['beginner', 'intermediate', 'advanced'].includes(patch.level)) next.level = patch.level;
         if (patch.interestedMarkets !== undefined) next.interestedMarkets = [...new Set(patch.interestedMarkets)];
         if (patch.learningGoals !== undefined) next.learningGoals = [...new Set(patch.learningGoals)];
-        if (patch.marketDataMode !== undefined && ['auto', 'demo'].includes(patch.marketDataMode)) {
-          next.marketDataMode = patch.marketDataMode;
-        }
         if (patch.notificationsLastReadAt !== undefined) next.notificationsLastReadAt = patch.notificationsLastReadAt;
         return { ...current, settings: next };
       });
@@ -366,56 +282,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commitMutation],
   );
 
-  const changeCurrencyAndResetPortfolio = useCallback(
+  const changeCurrency = useCallback(
     (currency: string): boolean => {
       if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) return false;
-      if (dataRef.current.portfolio.currency === currency) return false;
-      commitMutation((current, nowIso) => {
-        const initialCapital = current.portfolio.initialCapital;
-        const portfolio = {
-          id: 'current' as const,
-          initialCapital,
-          cash: initialCapital,
-          currency,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        };
-        return {
-          ...current,
-          settings: { ...current.settings, currency, updatedAt: nowIso },
-          portfolio,
-          positions: [],
-          transactions: [],
-          journal: [],
-          snapshots: [buildSnapshot(createId('snap'), nowIso, initialCapital, initialCapital, '0.00', 'Capital initial')],
-        };
-      });
+      if (dataRef.current.settings.currency === currency) return false;
+      commitMutation((current, nowIso) => ({
+        ...current,
+        settings: { ...current.settings, currency, updatedAt: nowIso },
+      }));
       return true;
     },
     [commitMutation],
   );
-
-  const resetPortfolio = useCallback(() => {
-    commitMutation((current, nowIso) => {
-      const capital = current.portfolio.initialCapital;
-      const portfolio = {
-        id: 'current' as const,
-        initialCapital: capital,
-        cash: capital,
-        currency: current.portfolio.currency,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      return {
-        ...current,
-        portfolio,
-        positions: [],
-        transactions: [],
-        journal: [],
-        snapshots: [buildSnapshot(createId('snap'), nowIso, capital, capital, '0.00', 'Capital initial')],
-      };
-    });
-  }, [commitMutation]);
 
   const resetAcademy = useCallback(() => {
     commitMutation((current) => ({ ...current, lessonProgress: {}, streak: createEmptyStreak() }));
@@ -474,135 +352,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return !exists;
     },
     [addFavorite, removeFavorite],
-  );
-
-  // ── Simulateur ─────────────────────────────────────────────────────────────
-
-  const applyTrade = useCallback(
-    (command: TradeCommand): TradeActionResult => {
-      const nowMs = Date.now();
-      const nowIso = new Date(nowMs).toISOString();
-      const result = applyTradeCommand(dataRef.current, command, {
-        nowIso,
-        nowMs,
-        txId: createId('tx'),
-        journalId: createId('journal'),
-        positionId: createId('pos'),
-      });
-      if (!result.ok) return { ok: false, error: result.error };
-      commitData(result.data);
-      return { ok: true, execution: result.execution };
-    },
-    [commitData],
-  );
-
-  const updatePositionLevels = useCallback<AppActions['updatePositionLevels']>(
-    (positionId, levels, referencePrice) => {
-      const nowIso = new Date().toISOString();
-      const result = updateLevelsDomain(dataRef.current, positionId, levels, referencePrice, nowIso);
-      if (!result.ok) return { ok: false, error: result.error };
-      commitData(result.data);
-      return { ok: true, position: result.position };
-    },
-    [commitData],
-  );
-
-  const recordSnapshot = useCallback(
-    (totalValue: string, cash: string, positionsValue: string, note?: string) => {
-      commitMutation((current, nowIso) => {
-        const snapshot = buildSnapshot(createId('snap'), nowIso, totalValue, cash, positionsValue, note);
-        const snapshots = [...current.snapshots, snapshot];
-        if (snapshots.length > 5000) snapshots.splice(0, snapshots.length - 5000);
-        return { ...current, snapshots };
-      });
-    },
-    [commitMutation],
-  );
-
-  // ── Journal ────────────────────────────────────────────────────────────────
-
-  const saveJournalEntry = useCallback<AppActions['saveJournalEntry']>(
-    (transactionId, patch) => {
-      let saved: JournalEntry | null = null;
-      commitMutation((current, nowIso) => {
-        const existing = current.journal.find((entry) => entry.transactionId === transactionId);
-        const base: JournalEntry =
-          existing ?? {
-            id: createId('journal'),
-            transactionId,
-            reasoning: '',
-            hypothesis: '',
-            objective: '',
-            risk: '',
-            confidence: null,
-            learned: '',
-            comments: [],
-            screenshotDataUrl: null,
-            screenshotName: null,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          };
-
-        const screenshot =
-          patch.screenshotDataUrl === undefined
-            ? base.screenshotDataUrl
-            : cleanScreenshot(patch.screenshotDataUrl);
-        const screenshotName =
-          patch.screenshotDataUrl === undefined
-            ? base.screenshotName
-            : screenshot
-              ? cleanText(patch.screenshotName ?? 'Capture d’écran', 200)
-              : null;
-
-        const next: JournalEntry = {
-          ...base,
-          reasoning: patch.reasoning === undefined ? base.reasoning : cleanText(patch.reasoning),
-          hypothesis: patch.hypothesis === undefined ? base.hypothesis : cleanText(patch.hypothesis),
-          objective: patch.objective === undefined ? base.objective : cleanText(patch.objective),
-          risk: patch.risk === undefined ? base.risk : cleanText(patch.risk),
-          learned: patch.learned === undefined ? base.learned : cleanText(patch.learned),
-          confidence: patch.confidence === undefined ? base.confidence : cleanConfidence(patch.confidence),
-          comments: cleanComments(patch.comments, base.comments, nowIso),
-          screenshotDataUrl: screenshot,
-          screenshotName,
-          updatedAt: nowIso,
-        };
-        saved = next;
-        const journal = existing
-          ? current.journal.map((entry) => (entry.transactionId === transactionId ? next : entry))
-          : [next, ...current.journal];
-        return { ...current, journal };
-      });
-      return saved;
-    },
-    [commitMutation],
-  );
-
-  const clearJournalAnnotations = useCallback(
-    (transactionId: string) => {
-      commitMutation((current, nowIso) => {
-        const existing = current.journal.find((entry) => entry.transactionId === transactionId);
-        if (!existing) return current;
-        const cleared: JournalEntry = {
-          ...existing,
-          reasoning: '',
-          hypothesis: '',
-          objective: '',
-          risk: '',
-          confidence: null,
-          learned: '',
-          comments: [],
-          screenshotDataUrl: null,
-          screenshotName: null,
-          updatedAt: nowIso,
-        };
-        return {
-          ...current,
-          journal: current.journal.map((entry) => (entry.transactionId === transactionId ? cleared : entry)),
-        };
-      });
-    },
-    [commitMutation],
   );
 
   // ── Academy ────────────────────────────────────────────────────────────────
@@ -903,20 +652,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       completeOnboarding,
       updateSettings,
-      changeCurrencyAndResetPortfolio,
-      resetPortfolio,
+      changeCurrency,
       resetAcademy,
       resetApp,
       addFavorite,
       removeFavorite,
       toggleFavorite,
-      applyTrade,
-      updatePositionLevels,
-      recordSnapshot,
       touchLesson,
       recordQuizAttempt,
-      saveJournalEntry,
-      clearJournalAnnotations,
       appendCoachMessage,
       clearCoachHistory,
       importBackupData,
@@ -924,20 +667,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [
       completeOnboarding,
       updateSettings,
-      changeCurrencyAndResetPortfolio,
-      resetPortfolio,
+      changeCurrency,
       resetAcademy,
       resetApp,
       addFavorite,
       removeFavorite,
       toggleFavorite,
-      applyTrade,
-      updatePositionLevels,
-      recordSnapshot,
       touchLesson,
       recordQuizAttempt,
-      saveJournalEntry,
-      clearJournalAnnotations,
       appendCoachMessage,
       clearCoachHistory,
       importBackupData,

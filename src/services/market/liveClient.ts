@@ -183,7 +183,6 @@ function parseYahooQuote(asset: Asset, data: unknown, nowMs: number): MarketQuot
     quoteTime: new Date(Number.isFinite(quoteMs) ? quoteMs : nowMs).toISOString(),
     freshnessBasis: 'collected',
     mode: 'delayed',
-    isDemo: false,
     change,
     changePercent,
     previousClose,
@@ -287,8 +286,7 @@ function isValidQuote(value: unknown, assetId: string): value is MarketQuote {
     typeof value.source === 'string' &&
     typeof value.collectedAt === 'string' &&
     typeof value.quoteTime === 'string' &&
-    (value.mode === 'realtime' || value.mode === 'delayed') &&
-    value.isDemo === false
+    (value.mode === 'realtime' || value.mode === 'delayed')
   );
 }
 
@@ -346,7 +344,6 @@ async function fetchBinanceQuote(asset: Asset): Promise<MarketQuote | null> {
     collectedAt: new Date().toISOString(),
     quoteTime: new Date(closeTime).toISOString(),
     mode: 'realtime',
-    isDemo: false,
     change,
     changePercent,
     previousClose,
@@ -378,8 +375,7 @@ async function fetchDailyFxQuote(asset: Asset): Promise<MarketQuote | null> {
       quoteTime: new Date(updateMs).toISOString(),
       freshnessBasis: 'collected',
       mode: 'delayed',
-      isDemo: false,
-      change: null,
+        change: null,
       changePercent: null,
       previousClose: null,
     };
@@ -530,8 +526,7 @@ async function fetchBinanceHistory(asset: Asset, range: ChartRange): Promise<Liv
         range,
         points,
         source: 'Binance',
-        isDemo: false,
-        mode: 'realtime',
+            mode: 'realtime',
         currency: asset.currency,
         collectedAt: new Date().toISOString(),
       },
@@ -570,8 +565,7 @@ export async function fetchLiveHistory(assetId: string, range: ChartRange): Prom
             range,
             points,
             source: typeof raw.source === 'string' ? raw.source : 'Yahoo Finance',
-            isDemo: false,
-            mode: raw.mode === 'realtime' ? 'realtime' : 'delayed',
+                    mode: raw.mode === 'realtime' ? 'realtime' : 'delayed',
             currency: typeof raw.currency === 'string' ? raw.currency : 'USD',
             collectedAt: typeof raw.collectedAt === 'string' ? raw.collectedAt : new Date().toISOString(),
           },
@@ -605,8 +599,7 @@ export async function fetchLiveHistory(assetId: string, range: ChartRange): Prom
               range,
               points,
               source: 'Yahoo Finance',
-              isDemo: false,
-              mode: 'delayed',
+                        mode: 'delayed',
               currency: asset.currency,
               collectedAt: new Date().toISOString(),
             },

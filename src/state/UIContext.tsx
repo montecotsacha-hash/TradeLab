@@ -8,7 +8,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { TransactionType } from '../types';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
@@ -19,20 +18,10 @@ export interface Toast {
   leaving?: boolean;
 }
 
-export interface TicketRequest {
-  assetId: string;
-  side?: TransactionType;
-  /** Si vrai, l'actif est imposé et non modifiable dans le ticket. */
-  lockAsset?: boolean;
-}
-
 interface UIContextValue {
   toasts: Toast[];
   showToast: (message: string, tone?: ToastTone) => void;
   dismissToast: (id: string) => void;
-  ticket: TicketRequest | null;
-  openTicket: (request: TicketRequest) => void;
-  closeTicket: () => void;
   online: boolean;
 }
 
@@ -42,7 +31,6 @@ let toastCounter = 0;
 
 export function UIProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [ticket, setTicket] = useState<TicketRequest | null>(null);
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const timersRef = useRef<Map<string, number>>(new Map());
 
@@ -82,12 +70,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const openTicket = useCallback((request: TicketRequest) => setTicket(request), []);
-  const closeTicket = useCallback(() => setTicket(null), []);
-
   const value = useMemo<UIContextValue>(
-    () => ({ toasts, showToast, dismissToast, ticket, openTicket, closeTicket, online }),
-    [toasts, showToast, dismissToast, ticket, openTicket, closeTicket, online],
+    () => ({ toasts, showToast, dismissToast, online }),
+    [toasts, showToast, dismissToast, online],
   );
 
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;

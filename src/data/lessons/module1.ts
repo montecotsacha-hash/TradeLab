@@ -215,7 +215,7 @@ export const MODULE_1_LESSONS: Lesson[] = [
         title: "Ce qui fait bouger les devises",
         body: [
           "Les taux d'intérêt décidés par les banques centrales, l'inflation, la croissance et les échanges commerciaux influencent la demande de chaque monnaie. Les périodes de tension peuvent aussi pousser les investisseurs vers certaines devises considérées comme plus sûres.",
-          "Dans TradeLab, les paires Forex sont disponibles pour le suivi et pour convertir les positions. Leur simulation d'achat/vente n'est pas activée dans cette version : il n'y a ni effet de levier ni contrat CFD simulé.",
+          "Dans TradeLab, les paires Forex sont disponibles pour le suivi et pour comprendre les conversions de devises. Le Forex réel se négocie souvent avec effet de levier ou via des contrats CFD, deux mécanismes qui amplifient fortement le risque.",
         ],
         bullets: [
           "Le Forex se négocie en continu en semaine.",
@@ -279,7 +279,7 @@ export const MODULE_1_LESSONS: Lesson[] = [
     summary: [
       "Le Forex est le marché des échanges de devises.",
       "Une paire indique combien de la devise cotée vaut une unité de la devise de base.",
-      "Dans TradeLab, le Forex est suivi et sert aux conversions, mais n'est pas simulé à l'achat/vente.",
+      "Dans TradeLab, le Forex est consulté pour suivre l'évolution des devises et comprendre les conversions.",
     ],
     keyTerms: [
       { term: "Forex", definition: "Marché mondial des changes où s'échangent les devises." },
@@ -310,12 +310,12 @@ export const MODULE_1_LESSONS: Lesson[] = [
         title: "Comment l'utiliser sans se tromper",
         body: [
           "Un indice qui monte signifie que ses composants ont globalement progressé, pas que toutes les entreprises ont monté. Un indice concentré sur la technologie peut évoluer très différemment d'un indice plus diversifié.",
-          "On ne peut pas acheter un indice directement. On peut en revanche suivre son niveau ou, dans la vie réelle, investir via des ETF ou des produits dérivés. TradeLab affiche les indices pour l'observation ; leur simulation n'est pas activée.",
+          "On ne peut pas acheter un indice directement. On peut en revanche suivre son niveau ou, dans la vie réelle, investir via des ETF ou des produits dérivés. TradeLab affiche les indices à des fins d'observation.",
         ],
         bullets: [
           "Un indice résume un marché, il ne représente pas une entreprise unique.",
           "La pondération influence fortement son évolution.",
-          "Les contrats à terme et CFD sur indices ne sont pas simulés dans TradeLab.",
+          "Les contrats à terme et CFD sur indices comportent des règles de marge et d'échéance spécifiques.",
         ],
       },
     ],
@@ -375,7 +375,7 @@ export const MODULE_1_LESSONS: Lesson[] = [
     summary: [
       "Un indice mesure la performance d'un groupe d'actions.",
       "Sa pondération et sa composition déterminent son comportement.",
-      "Les indices sont affichés pour le suivi, sans simulation d'achat/vente dans TradeLab.",
+      "Les indices sont affichés pour le suivi et l'observation dans TradeLab.",
     ],
     keyTerms: [
       { term: "Indice boursier", definition: "Mesure de la performance d'un panier d'actions selon des règles de composition et de pondération." },
@@ -406,7 +406,7 @@ export const MODULE_1_LESSONS: Lesson[] = [
         title: "Pourquoi les regarder ?",
         body: [
           "Les matières premières sont souvent étudiées comme indicateurs de tension sur l'économie : un pétrole cher peut renchérir les coûts de production, l'or est parfois recherché en période d'incertitude.",
-          "Ce rôle d'indicateur n'en fait pas un placement sûr. Les prix peuvent être très volatils et dépendre d'événements imprévisibles. Dans TradeLab, ces actifs sont disponibles pour le suivi ; leur simulation n'est pas activée dans cette version.",
+          "Ce rôle d'indicateur n'en fait pas un placement sûr. Les prix peuvent être très volatils et dépendre d'événements imprévisibles. TradeLab affiche ces actifs à des fins d'observation.",
         ],
       },
     ],

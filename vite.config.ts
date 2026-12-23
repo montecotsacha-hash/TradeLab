@@ -40,10 +40,10 @@ export default defineConfig(({ mode }) => {
         injectRegister: null,
         includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'offline.html'],
         manifest: {
-          name: 'TradeLab — Apprendre le trading en simulant',
+          name: 'TradeLab — Apprendre les marchés',
           short_name: 'TradeLab',
           description:
-            'Apprenez le trading, entraînez-vous avec un portefeuille virtuel et suivez votre progression. Aucune transaction réelle.',
+            'Découvrez les marchés, suivez vos actifs favoris et progressez avec des leçons et un coach pédagogique. Aucune transaction réelle.',
           lang: 'fr',
           dir: 'ltr',
           id: './',
@@ -69,24 +69,17 @@ export default defineConfig(({ mode }) => {
           ],
           shortcuts: [
             {
-              name: 'Nouvelle opération simulée',
-              short_name: 'Simulateur',
-              description: 'Ouvrir le simulateur de trading virtuel',
-              url: './#/simulator',
+              name: 'Accueil',
+              short_name: 'Accueil',
+              description: 'Ouvrir l’accueil de TradeLab',
+              url: './#/home',
               icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'Academy',
               short_name: 'Academy',
-              description: 'Reprendre les leçons de trading',
+              description: 'Reprendre les leçons et TradeCoach',
               url: './#/academy',
-              icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
-            },
-            {
-              name: 'Journal de trading',
-              short_name: 'Journal',
-              description: 'Consulter le journal des opérations simulées',
-              url: './#/journal',
               icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
             },
             {

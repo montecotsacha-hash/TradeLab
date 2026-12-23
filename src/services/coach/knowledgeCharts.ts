@@ -134,7 +134,7 @@ export const CHART_ENTRIES: CoachKnowledgeEntry[] = [
       "La performance passée ne dit rien de la performance future.",
       "Le prix de sortie réel peut différer du prix affiché à cause du glissement.",
     ],
-    followUps: ["Comment sont calculés les frais ?", "Comment fonctionne la conversion de devise ?", "Pourquoi mon opération est perdante ?"],
+    followUps: ["Comment sont calculés les frais ?", "Comment fonctionne la conversion de devise ?", "Comment gérer le risque ?"],
     termIds: ['prix-d-entree', 'prix-de-sortie', 'performance', 'resultat-net', 'cout-total'],
   },
 ];

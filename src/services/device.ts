@@ -25,8 +25,8 @@ export function buildAppSharePayload(rawUrl: string): AppSharePayload {
     // URL relative ou incomplète : on garde la version nettoyée par découpage.
   }
   return {
-    title: 'TradeLab — Apprendre le trading en simulant',
-    text: 'Découvre TradeLab : 150 leçons, un portefeuille virtuel et un journal pour apprendre le trading sans risquer d’argent réel.',
+    title: 'TradeLab — Apprendre les marchés',
+    text: 'Découvre TradeLab : 150 leçons, le suivi des marchés et un coach pédagogique pour apprendre à lire les marchés et gérer le risque.',
     url: cleanUrl,
   };
 }

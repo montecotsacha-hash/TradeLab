@@ -1,9 +1,6 @@
 import type { CoachAnswer, CoachContext, Lesson, TradingLevel } from '../../types';
-import { ASSET_MAP } from '../../data/assets';
 import { getLesson, LESSONS } from '../../data/course';
 import { detectGlossaryTerms, getGlossaryTermById, getGlossaryTermByName, GLOSSARY } from '../../data/glossary';
-import { D } from '../../domain/decimal';
-import { formatDateMedium, formatMoney, formatPrice, formatQuantity, formatSignedMoney } from '../../domain/format';
 import { normalizeText } from '../../utils/text';
 import { KNOWLEDGE_ENTRIES, type CoachKnowledgeEntry } from './knowledge';
 
@@ -15,7 +12,7 @@ const LEVEL_SUGGESTIONS: Record<TradingLevel, string[]> = {
     "Qu'est-ce qu'une action ?",
     'À quoi sert un stop-loss ?',
     "Quelle est la différence entre une action et un ETF ?",
-    'Comment fonctionne le simulateur ?',
+    'Comment fonctionne TradeLab ?',
   ],
   intermediate: [
     'Explique-moi le fonctionnement du Forex.',
@@ -25,7 +22,7 @@ const LEVEL_SUGGESTIONS: Record<TradingLevel, string[]> = {
   ],
   advanced: [
     'Comment le levier peut-il amplifier les pertes ?',
-    'Pourquoi mon opération simulée est perdante ?',
+    'Comment sont calculés les frais de courtage ?',
     'Comment interpréter le volume ?',
     "Qu'est-ce que le taux de réussite ?",
   ],
@@ -187,7 +184,7 @@ function buildAdviceRefusal(level: TradingLevel): CoachAnswer {
     facts: [
       "Je ne fournis pas de signal d'achat ou de vente personnalisé, ni de prédiction de cours.",
       "Je ne connais pas votre situation financière, votre tolérance au risque ni votre horizon, et aucune méthode ne permet de prévoir un prix avec certitude.",
-      "Je peux en revanche expliquer une notion, calculer un risque avec vous, ou analyser une opération simulée de votre journal.",
+      "Je peux en revanche expliquer une notion, détailler un calcul de risque ou clarifier une donnée de marché.",
     ],
     steps: [
       "Définir votre hypothèse et le niveau de prix qui l'invaliderait.",
@@ -206,134 +203,6 @@ function buildAdviceRefusal(level: TradingLevel): CoachAnswer {
     followUps: ["Qu'est-ce qu'un ratio risque/rendement ?", "À quoi sert un stop-loss ?", "Comment calculer la taille de ma position ?"],
     terms: collectTerms(['risque-par-operation', 'stop-loss', 'ratio-risque-rendement'], content),
     lessonId: null,
-  };
-}
-
-// ── Analyse contextuelle des opérations ─────────────────────────────────────
-
-const LOSS_TRIGGERS = ['perdante', 'perdant', 'pourquoi je perds', 'pourquoi je perds de l argent', 'ma derniere perte', 'perte sur mon operation'];
-const WIN_TRIGGERS = ['gagnante', 'gagnant', 'pourquoi je gagne', 'mon operation est gagnante', 'gain sur mon operation'];
-
-function isOutcomeQuestion(qNorm: string, kind: 'loss' | 'win'): boolean {
-  const triggers = kind === 'loss' ? LOSS_TRIGGERS : WIN_TRIGGERS;
-  const hasTrigger = triggers.some((trigger) => qNorm.includes(trigger));
-  if (!hasTrigger) return false;
-  const contextWord = ['operation', 'position', 'vente', 'achat', 'trade', 'simulee', 'simulation', 'journal'].some((word) =>
-    qNorm.includes(word),
-  );
-  return contextWord;
-}
-
-function buildOutcomeAnswer(context: CoachContext, level: TradingLevel, kind: 'loss' | 'win'): CoachAnswer {
-  const sells = [...context.transactions]
-    .filter((transaction) => transaction.type === 'sell')
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const target = sells.find((transaction) => (kind === 'loss' ? D(transaction.realizedPnl).lt(0) : D(transaction.realizedPnl).gt(0)));
-
-  const title = kind === 'loss' ? 'Pourquoi mon opération est perdante ?' : 'Pourquoi mon opération est gagnante ?';
-  const facts: string[] = [];
-  const hypotheses: string[] = [];
-
-  if (target) {
-    const asset = ASSET_MAP[target.assetId];
-    const name = asset?.name ?? target.assetId;
-    const symbol = asset?.symbol ?? target.assetId;
-    const precision = asset?.precision ?? 2;
-    const currency = target.priceCurrency;
-    const qtyText = formatQuantity(target.quantity, 8);
-    const exitText = formatPrice(target.price, currency, precision);
-    const entryText = target.entryPrice ? formatPrice(target.entryPrice, currency, precision) : 'non renseigné';
-    const realizedText = formatSignedMoney(target.realizedPnl, target.portfolioCurrency);
-    const feeText = formatMoney(target.fee, target.portfolioCurrency);
-    const dateText = formatDateMedium(target.date);
-
-    facts.push(
-      `D'après votre journal local, votre dernière vente ${kind === 'loss' ? 'en perte' : 'en gain'} date du ${dateText} : ${qtyText} ${symbol} (${name}) vendu${Number(target.quantity) > 1 ? 's' : ''} à ${exitText}.`,
-    );
-    facts.push(`Prix moyen d'entrée de la position : ${entryText}. Résultat réalisé : ${realizedText}, après imputation des frais à la part vendue.`);
-    facts.push(`Frais simulés de cette vente : ${feeText}. Le résultat affiché est net de ces frais et des frais d'achat imputés.`);
-    if (target.reason === 'stop_loss') {
-      facts.push('La sortie a été déclenchée automatiquement par le stop-loss simulé, au prix courant disponible à ce moment-là.');
-    } else if (target.reason === 'take_profit') {
-      facts.push('La sortie a été déclenchée automatiquement par le take-profit simulé, au prix courant disponible à ce moment-là.');
-    }
-
-    const exit = D(target.price);
-    const entry = target.entryPrice ? D(target.entryPrice) : null;
-    if (entry) {
-      if (kind === 'loss' && exit.lt(entry)) {
-        hypotheses.push("Le prix de sortie est inférieur au prix moyen d'entrée : la baisse du cours explique une grande partie de la perte.");
-      } else if (kind === 'loss') {
-        hypotheses.push("Le prix de sortie n'est pas inférieur au prix moyen d'entrée : la perte peut venir des frais, de la conversion de devise ou d'un coût de revient plus élevé.");
-      } else if (kind === 'win' && exit.gt(entry)) {
-        hypotheses.push("Le prix de sortie est supérieur au prix moyen d'entrée : la hausse du cours explique une grande partie du gain.");
-      } else {
-        hypotheses.push("Le gain peut venir d'un effet de change favorable ou d'un coût de revient inférieur au prix de sortie.");
-      }
-    }
-    hypotheses.push(
-      'Les frais simulés de 0,10 % par opération et un éventuel changement de taux de change peuvent modifier le résultat dans un sens ou dans l’autre.',
-    );
-    hypotheses.push(
-      kind === 'loss'
-        ? "Un stop-loss trop proche, une sortie précipitée ou une position trop grande peuvent transformer une fluctuation normale en perte réalisée."
-        : "Un gain peut aussi venir de la chance : une décision impulsive peut réussir, une décision rigoureuse peut perdre.",
-    );
-  } else {
-    facts.push(
-      kind === 'loss'
-        ? "Je ne trouve aucune vente en perte dans votre journal local pour le moment."
-        : "Je ne trouve aucune vente en gain dans votre journal local pour le moment.",
-    );
-    facts.push(
-      kind === 'loss'
-        ? "Une perte est réalisée lorsque le produit net de la vente (après frais) est inférieur au coût de revient de la part vendue."
-        : "Un gain est réalisé lorsque le produit net de la vente (après frais) est supérieur au coût de revient de la part vendue.",
-    );
-    facts.push("Je n'utilise pas de cours actuels inventés : mon analyse s'appuie uniquement sur les opérations enregistrées dans votre journal.");
-    hypotheses.push(
-      kind === 'loss'
-        ? "Les causes fréquentes d'une perte sont une baisse du cours, des frais, un change défavorable, une position trop grande ou un stop déclenché trop tôt."
-        : "Les causes fréquentes d'un gain sont une hausse du cours, un change favorable, une position adaptée au risque ou simplement la chance.",
-    );
-  }
-
-  const content = buildContent(level, {
-    simple:
-      kind === 'loss'
-        ? "En simple : regardons ensemble ce qui s'est passé sur cette opération, sans chercher à vous donner un conseil d'achat ou de vente."
-        : "En simple : regardons ce qui a contribué à ce gain, sans en tirer de promesse pour la suite.",
-    facts,
-    steps: [
-      kind === 'loss'
-        ? 'Relisez la note de journal de cette opération : quelle était votre hypothèse et votre risque prévu ?'
-        : 'Relisez la note de journal : le gain correspond-il au scénario prévu ou à un heureux hasard ?',
-      "Comparez le prix de sortie au prix moyen d'entrée et vérifiez la part des frais.",
-      kind === 'loss'
-        ? "Vérifiez si le stop-loss a été respecté ou s'il a été déplacé pendant l'opération."
-        : "Vérifiez si la taille de la position était cohérente avec le risque que vous acceptiez.",
-      "Inscrivez ce que vous avez appris dans le journal avant de passer à l'opération suivante.",
-    ],
-    hypotheses,
-    uncertainties: [
-      "Je ne connais pas votre intention au moment de l'achat : sans note de journal, il est impossible de savoir si le plan a été respecté.",
-      kind === 'loss'
-        ? "Une perte ne signifie pas forcément que la décision était mauvaise : une décision correcte peut perdre. Une opération passée ne permet pas de prédire les suivantes."
-        : "Un gain ne signifie pas forcément que la méthode est fiable : un échantillon court peut tromper. Une opération passée ne permet pas de prédire les suivantes.",
-      "Je ne fournis pas de conseil personnalisé ni de recommandation d'achat ou de vente.",
-    ],
-  });
-
-  return {
-    entryId: kind === 'loss' ? 'perte-operation' : 'gain-operation',
-    title,
-    content,
-    followUps:
-      kind === 'loss'
-        ? ["Comment calculer la taille d'une position ?", 'À quoi sert un stop-loss ?', "Comment analyser mon journal de trading ?"]
-        : ["Qu'est-ce que le taux de réussite ?", "Qu'est-ce qu'un ratio risque/rendement ?", 'Comment analyser mon journal de trading ?'],
-    terms: collectTerms(['resultat-realise', 'frais-simules', 'stop-loss', 'taille-de-position', 'conversion-de-devise'], content),
-    lessonId: 'm5-l4',
   };
 }
 
@@ -372,7 +241,7 @@ function lessonToAnswer(lesson: Lesson, level: TradingLevel): CoachAnswer {
   const followUps = [
     ...(firstTerm ? [`Qu'est-ce que ${firstTerm} ?`] : []),
     ...lesson.quiz.slice(0, 1).map((question) => question.question),
-    "Comment appliquer cette notion dans le simulateur ?",
+    "Peux-tu me donner un exemple concret ?",
   ];
   return {
     entryId: `lesson-${lesson.id}`,
@@ -422,7 +291,7 @@ function greetingAnswer(level: TradingLevel): CoachAnswer {
     title: 'Bonjour !',
     content: [
       "Bonjour ! Je suis TradeCoach, votre assistant pédagogique local.",
-      "Je peux expliquer une notion vue dans Academy, détailler un calcul ou vous aider à relire une opération simulée de votre journal. Je ne donne pas de signaux d'achat ou de vente et je ne prédis pas les cours.",
+      "Je peux expliquer une notion vue dans Academy, détailler un calcul ou vous aider à interpréter une donnée de marché. Je ne donne pas de signaux d'achat ou de vente et je ne prédis pas les cours.",
       '',
       '**Exemples de questions**',
       ...suggestions.slice(0, 3).map((question) => `- ${question}`),
@@ -438,7 +307,7 @@ function thanksAnswer(level: TradingLevel): CoachAnswer {
     entryId: 'remerciement',
     title: 'Avec plaisir',
     content: [
-      "Avec plaisir. Continuez à explorer les leçons et votre journal : c'est en relisant vos décisions que l'on progresse le plus.",
+      "Avec plaisir. Continuez à explorer les leçons et les fiches d’actifs : c’est en révisant régulièrement que l’on progresse le plus.",
       '',
       '**Incertitudes et limites**',
       "- Je reste un outil pédagogique : aucune réponse ne constitue un conseil personnalisé.",
@@ -456,7 +325,7 @@ function fallbackAnswer(level: TradingLevel): CoachAnswer {
       "En simple : cette question sort de ma base de connaissances locale. Je préfère vous le dire plutôt que d'inventer une réponse.",
     facts: [
       "Ma base couvre les marchés (actions, ETF, cryptomonnaies, Forex, indices, matières premières), les bases du trading, les graphiques, la gestion du risque et le fonctionnement de TradeLab.",
-      "Je m'appuie sur des contenus pédagogiques locaux et sur votre journal local ; je n'appelle aucun service externe et je n'invente ni cours ni source.",
+      "Je m'appuie sur des contenus pédagogiques locaux ; je n'appelle aucun service externe et je n'invente ni cours ni source.",
     ],
     uncertainties: [
       "Je n'ai pas de réponse fiable sur ce sujet dans ma base actuelle.",
@@ -518,7 +387,7 @@ function matchLessonReview(qNorm: string, level: TradingLevel): CoachAnswer | nu
   return lessonToAnswer(lesson, level);
 }
 
-/** Répond à une question à partir de la base locale, du niveau et du journal. */
+/** Répond à une question à partir de la base locale et du niveau de l’utilisateur. */
 export function askCoach(question: string, context: CoachContext): CoachAnswer {
   const trimmed = question.trim();
   const qNorm = normalizeText(trimmed);
@@ -529,11 +398,7 @@ export function askCoach(question: string, context: CoachContext): CoachAnswer {
   // 1. Refus explicite des demandes de conseil personnalisé, de signal ou de prédiction.
   if (isAdviceRequest(qNorm)) return buildAdviceRefusal(level);
 
-  // 2. Analyse contextuelle des opérations simulées de l'utilisateur.
-  if (isOutcomeQuestion(qNorm, 'loss')) return buildOutcomeAnswer(context, level, 'loss');
-  if (isOutcomeQuestion(qNorm, 'win')) return buildOutcomeAnswer(context, level, 'win');
-
-  // 3. Salutations et remerciements.
+  // 2. Salutations et remerciements.
   const words = qNorm.split(' ');
   if (words.length <= 6 && ['bonjour', 'salut', 'bonsoir', 'hello', 'coucou', 'hey'].some((word) => words[0] === word)) {
     return greetingAnswer(level);
@@ -542,7 +407,7 @@ export function askCoach(question: string, context: CoachContext): CoachAnswer {
     return thanksAnswer(level);
   }
 
-  // 4. Reprise d'une leçon (« Explique-moi la leçon … »).
+  // 3. Reprise d'une leçon (« Explique-moi la leçon … »).
   if (isLessonReview(qNorm)) {
     const lessonAnswer = matchLessonReview(qNorm, level);
     if (lessonAnswer) return lessonAnswer;
@@ -571,15 +436,15 @@ export function askCoach(question: string, context: CoachContext): CoachAnswer {
     }
   }
 
-  // 5. Base de connaissances pédagogiques.
+  // 4. Base de connaissances pédagogiques.
   const entry = matchEntry(qNorm);
   if (entry) return entryToAnswer(entry, level);
 
-  // 6. Définitions du glossaire.
+  // 5. Définitions du glossaire.
   const glossary = matchGlossaryAnswer(qNorm, level);
   if (glossary) return glossary;
 
-  // 7. Repli honnête : aucune invention.
+  // 6. Repli honnête : aucune invention.
   return fallbackAnswer(level);
 }
 

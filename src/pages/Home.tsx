@@ -1,47 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
 import {
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
   BarChart3,
   BookOpen,
   CheckCircle2,
   Circle,
-  Clock,
   Flame,
   GraduationCap,
-  LineChart,
-  Plus,
+  MessageCircle,
   RefreshCw,
   Sparkles,
   Star,
-  TrendingUp,
   WifiOff,
   X,
 } from 'lucide-react';
 import { ASSETS, ASSET_MAP, categoryLabel } from '../data/assets';
-import { getLesson } from '../data/course';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
 import { useMarketData } from '../services/market/MarketDataContext';
-import { valuePortfolio } from '../domain/valuation';
 import { getQuoteStatus } from '../domain/quotes';
 import { getNextLesson, getOverallProgress, countEarnedBadges } from '../domain/academy';
 import { getStreakSummary } from '../domain/streak';
-import { formatDateLong, formatMoney, formatPercent, formatPrice, formatQuantity, formatRelativeTime, formatSignedMoney, formatTime } from '../domain/format';
-import { navigate, assetRoute, lessonRoute, txRoute, settingsRoute } from '../router';
-import { PriceChart, Sparkline } from '../components/charts';
+import { formatDateLong, formatPercent, formatPrice, formatTime } from '../domain/format';
+import { navigate, assetRoute, lessonRoute, settingsRoute } from '../router';
+import { Sparkline } from '../components/charts';
 import { InstallBanner } from '../components/InstallBanner';
-import { AnimatedNumber, Avatar, Button, Callout, Card, DataBadge, EmptyState, IconButton, Overlay, Progress, Skeleton, cx } from '../components/ui';
-import { formatNotificationTime } from '../hooks/useNotifications';
-
-function defaultSimAssetId(favorites: string[], interestedMarkets: string[]): string {
-  const fav = ASSETS.find((asset) => asset.simulatable && favorites.includes(asset.id));
-  if (fav) return fav.id;
-  const preferred = ASSETS.find((asset) => asset.simulatable && interestedMarkets.includes(asset.category));
-  return preferred?.id ?? 'btc';
-}
+import { Avatar, Button, Callout, Card, DataBadge, EmptyState, IconButton, Overlay, Progress, Skeleton, cx } from '../components/ui';
 
 function HomeSkeleton() {
   return (
@@ -52,10 +36,9 @@ function HomeSkeleton() {
           <Skeleton width={240} height={16} />
         </div>
       </div>
-      <Skeleton height={236} radius={30} />
       <div className="home-grid">
-        <Skeleton height={200} radius={26} />
-        <Skeleton height={200} radius={26} />
+        <Skeleton height={220} radius={26} />
+        <Skeleton height={220} radius={26} />
       </div>
       <Skeleton height={230} radius={26} />
     </div>
@@ -130,7 +113,7 @@ function QuickAddFavorites({ open, onClose }: { open: boolean; onClose: () => vo
 export function HomePage() {
   const { data, actions, sync, syncConfigured, storageWarning, hydrated } = useApp();
   const { ready, quotes, now, providerInfo, lastRefreshAt, fetchError, ensureQuotes, refreshQuotes, refreshing, quoteErrors } = useMarketData();
-  const { openTicket, online, showToast } = useUI();
+  const { online, showToast } = useUI();
   const [favoriteOpen, setFavoriteOpen] = useState(false);
   const [refreshingHome, setRefreshingHome] = useState(false);
 
@@ -139,24 +122,18 @@ export function HomePage() {
     if (ready && favorites.length > 0) void ensureQuotes(favorites);
   }, [ready, favorites, ensureQuotes]);
 
-  const view = useMemo(() => valuePortfolio(data, quotes, now), [data, quotes, now]);
   const overall = useMemo(() => getOverallProgress(data.lessonProgress), [data.lessonProgress]);
   const nextLesson = useMemo(() => getNextLesson(data.lessonProgress), [data.lessonProgress]);
   const streak = useMemo(() => getStreakSummary(data.streak), [data.streak]);
   const badges = useMemo(() => countEarnedBadges(data.lessonProgress), [data.lessonProgress]);
-  const recentTransactions = data.transactions.slice(0, 5);
-  const currency = data.portfolio.currency;
-  const totalValue = Number(view.totalValue);
-  const pnlTone = view.totalPnl === null ? 'neutral' : Number(view.totalPnl) > 0 ? 'positive' : Number(view.totalPnl) < 0 ? 'negative' : 'neutral';
   const displayName = data.settings.name.trim();
   const today = formatDateLong(new Date());
-  const simAssetId = defaultSimAssetId(favorites, data.settings.interestedMarkets);
   const completedChecklist = {
-    explore: favorites.length > 0 || data.transactions.length > 0,
-    simulate: data.transactions.length > 0,
+    explore: favorites.length > 0,
     lesson: overall.completed > 0,
+    coach: data.coachMessages.some((message) => message.role === 'user'),
   };
-  const hasFirstSteps = data.transactions.length === 0 && overall.completed === 0;
+  const hasFirstSteps = favorites.length === 0 && overall.completed === 0;
 
   if (!hydrated || !ready) {
     return <HomeSkeleton />;
@@ -172,8 +149,6 @@ export function HomePage() {
     }
   };
 
-  const unavailablePositions = view.unavailablePositions;
-
   return (
     <div className="page home-page">
       {/* Salutation et date */}
@@ -183,12 +158,16 @@ export function HomePage() {
           <h1 className="home-greeting__title">Bonjour{displayName ? `, ${displayName}` : ''} 👋</h1>
           <p className="home-greeting__sub">
             {hasFirstSteps
-              ? 'Bienvenue dans TradeLab. Explorez les marchés, passez votre première opération fictive ou ouvrez une leçon.'
-              : 'Voici l’essentiel de votre portefeuille virtuel et de votre progression.'}
+              ? 'Bienvenue dans TradeLab. Explorez les marchés, suivez vos favoris ou ouvrez une leçon.'
+              : 'Voici l’essentiel de vos marchés suivis et de votre progression.'}
           </p>
         </div>
         <div className="home-greeting__side">
-          {providerInfo.isDemo ? <DataBadge kind="simulated" label="DONNÉES SIMULÉES" title={providerInfo.detail} /> : <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />}
+          {providerInfo.kind === 'live' ? (
+            <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />
+          ) : (
+            <DataBadge kind="unavailable" label="Cotations indisponibles" title={providerInfo.detail} />
+          )}
           <Button variant="tonal" size="sm" icon={RefreshCw} loading={refreshingHome || refreshing} onClick={() => void handleRefresh()}>
             Actualiser
           </Button>
@@ -201,7 +180,7 @@ export function HomePage() {
       {/* Alertes d'état */}
       {!online ? (
         <Callout tone="warning" icon={WifiOff} title="Vous êtes hors ligne">
-          Les fonctions locales (simulateur, journal, leçons, TradeCoach) restent disponibles. Les cours en direct et la synchronisation attendront la connexion.
+          Les leçons, le glossaire et vos favoris restent disponibles. Les cours en direct et la synchronisation attendront la connexion.
         </Callout>
       ) : null}
       {storageWarning ? <Callout tone="error" title="Sauvegarde locale impossible">{storageWarning}</Callout> : null}
@@ -225,85 +204,19 @@ export function HomePage() {
           {fetchError}
         </Callout>
       ) : null}
-      {!providerInfo.isDemo && (quoteErrors && Object.keys(quoteErrors).length > 0) ? (
+      {providerInfo.kind === 'unavailable' ? (
+        <Callout tone="warning"
+          title="Cotations momentanément indisponibles"
+          action={<Button variant="tonal" size="sm" icon={RefreshCw} onClick={() => void handleRefresh()}>Réessayer</Button>}
+        >
+          {providerInfo.detail} Les cours seront actualisés dès que la source de marché répondra de nouveau.
+        </Callout>
+      ) : null}
+      {providerInfo.kind === 'live' && (quoteErrors && Object.keys(quoteErrors).length > 0) ? (
         <Callout tone="warning" title="Certains actifs ne sont pas couverts">
           {Object.values(quoteErrors)[0]}
         </Callout>
       ) : null}
-
-      {/* Carte portefeuille */}
-      <Card variant="tonal" className="portfolio-hero">
-        <div className="portfolio-hero__glow" aria-hidden />
-        <div className="portfolio-hero__top">
-          <div>
-            <p className="portfolio-hero__label">Capital virtuel total</p>
-            <p className="portfolio-hero__value">
-              <AnimatedNumber value={totalValue} format={(value) => formatMoney(value, currency)} />
-            </p>
-            <div className="portfolio-hero__chips">
-              {view.totalPnl !== null && view.totalPnlPct !== null ? (
-                <>
-                  <span className={cx('pnl-pill', `pnl-pill--${pnlTone}`)}>
-                    {pnlTone === 'positive' ? <ArrowUpRight size={15} aria-hidden /> : pnlTone === 'negative' ? <ArrowDownRight size={15} aria-hidden /> : null}
-                    <span className="num">{formatSignedMoney(view.totalPnl, currency)}</span>
-                  </span>
-                  <span className={cx('pnl-pct', `tone-${pnlTone}`)}>{formatPercent(view.totalPnlPct, { signed: true })}</span>
-                </>
-              ) : (
-                <span className="pnl-pct muted">Valorisation partielle — résultats latents indisponibles</span>
-              )}
-            </div>
-          </div>
-          <span className="portfolio-hero__icon" aria-hidden>
-            <TrendingUp size={26} />
-          </span>
-        </div>
-
-        <dl className="portfolio-hero__stats">
-          <div>
-            <dt>Solde disponible</dt>
-            <dd className="num">
-              <AnimatedNumber value={Number(view.cash)} format={(value) => formatMoney(value, currency)} />
-            </dd>
-          </div>
-          <div>
-            <dt>Valeur des positions</dt>
-            <dd className="num">
-              <AnimatedNumber value={Number(view.positionsValue)} format={(value) => formatMoney(value, currency)} />
-            </dd>
-          </div>
-          <div>
-            <dt>Capital initial</dt>
-            <dd className="num">{formatMoney(view.initialCapital, currency)}</dd>
-          </div>
-          <div>
-            <dt>Gains / pertes réalisés</dt>
-            <dd className={cx('num', Number(view.realizedPnl) > 0 ? 'tone-positive' : Number(view.realizedPnl) < 0 ? 'tone-negative' : '')}>
-              {formatSignedMoney(view.realizedPnl, currency)}
-            </dd>
-          </div>
-        </dl>
-
-        {view.unavailablePositions > 0 || view.hasStaleData ? (
-          <p className="portfolio-hero__warning">
-            {view.unavailablePositions > 0
-              ? `Valorisation partielle : ${view.unavailablePositions} position${view.unavailablePositions > 1 ? 's' : ''} non valorisée${view.unavailablePositions > 1 ? 's' : ''} faute de cotation ou de taux de change disponible. Aucun chiffre n’est inventé.`
-              : 'Certaines cotations ou taux de change sont périmés : la valorisation est indicative.'}
-          </p>
-        ) : null}
-
-        <div className="portfolio-hero__actions">
-          <Button variant="filled" icon={Plus} onClick={() => openTicket({ assetId: simAssetId, side: 'buy' })}>
-            Nouvelle simulation
-          </Button>
-          <Button variant="text" trailingIcon={ArrowRight} onClick={() => navigate('/simulator')}>
-            Ouvrir le portefeuille
-          </Button>
-        </div>
-        <p className="portfolio-hero__updated">
-          Dernière actualisation : {lastRefreshAt ? `${formatTime(lastRefreshAt)}` : 'en attente'} · {providerInfo.label}
-        </p>
-      </Card>
 
       <div className="home-grid">
         {/* Progression */}
@@ -368,10 +281,6 @@ export function HomePage() {
             </div>
           </div>
           <div className="quick-grid">
-            <button type="button" className="quick-action" onClick={() => openTicket({ assetId: simAssetId, side: 'buy' })}>
-              <span className="quick-action__icon quick-action__icon--primary" aria-hidden><Plus size={20} /></span>
-              <span className="quick-action__text"><strong>Nouvelle simulation</strong><span>Acheter un actif simulable</span></span>
-            </button>
             <button type="button" className="quick-action" onClick={() => setFavoriteOpen(true)}>
               <span className="quick-action__icon quick-action__icon--tertiary" aria-hidden><Star size={20} /></span>
               <span className="quick-action__text"><strong>Ajouter un favori</strong><span>Compléter votre watchlist</span></span>
@@ -384,9 +293,13 @@ export function HomePage() {
               <span className="quick-action__icon quick-action__icon--secondary" aria-hidden><BookOpen size={20} /></span>
               <span className="quick-action__text"><strong>Continuer une leçon</strong><span>{nextLesson ? nextLesson.title : 'Parcours terminé'}</span></span>
             </button>
-            <button type="button" className="quick-action" onClick={() => navigate('/journal')}>
-              <span className="quick-action__icon quick-action__icon--neutral" aria-hidden><BarChart3 size={20} /></span>
-              <span className="quick-action__text"><strong>Consulter les statistiques</strong><span>Journal et résultats</span></span>
+            <button type="button" className="quick-action" onClick={() => navigate('/markets')}>
+              <span className="quick-action__icon quick-action__icon--primary" aria-hidden><BarChart3 size={20} /></span>
+              <span className="quick-action__text"><strong>Explorer les marchés</strong><span>Cours, variations et fiches actifs</span></span>
+            </button>
+            <button type="button" className="quick-action" onClick={() => navigate('/academy/coach')}>
+              <span className="quick-action__icon quick-action__icon--neutral" aria-hidden><MessageCircle size={20} /></span>
+              <span className="quick-action__text"><strong>Demander à TradeCoach</strong><span>Poser une question pédagogique</span></span>
             </button>
           </div>
         </Card>
@@ -407,15 +320,15 @@ export function HomePage() {
               <span className="checklist__text"><strong>Ajouter un actif à votre watchlist</strong><span>Repérez les marchés qui vous intéressent dans Marchés.</span></span>
               <Button variant="text" size="sm" onClick={() => navigate('/markets')}>Explorer</Button>
             </li>
-            <li className={completedChecklist.simulate ? 'is-done' : ''}>
-              <span className="checklist__mark" aria-hidden>{completedChecklist.simulate ? <CheckCircle2 size={20} /> : <Circle size={20} />}</span>
-              <span className="checklist__text"><strong>Réaliser une première opération fictive</strong><span>0,10 % de frais simulés, aucun ordre réel.</span></span>
-              <Button variant="text" size="sm" onClick={() => openTicket({ assetId: simAssetId, side: 'buy' })}>Simuler</Button>
-            </li>
             <li className={completedChecklist.lesson ? 'is-done' : ''}>
               <span className="checklist__mark" aria-hidden>{completedChecklist.lesson ? <CheckCircle2 size={20} /> : <Circle size={20} />}</span>
               <span className="checklist__text"><strong>Terminer votre première leçon</strong><span>Quiz et progression enregistrés localement.</span></span>
               <Button variant="text" size="sm" onClick={() => navigate(nextLesson ? lessonRoute(nextLesson.id) : '/academy')}>Commencer</Button>
+            </li>
+            <li className={completedChecklist.coach ? 'is-done' : ''}>
+              <span className="checklist__mark" aria-hidden>{completedChecklist.coach ? <CheckCircle2 size={20} /> : <Circle size={20} />}</span>
+              <span className="checklist__text"><strong>Poser une question à TradeCoach</strong><span>Glossaire, methodes et lecture des données de marché.</span></span>
+              <Button variant="text" size="sm" onClick={() => navigate('/academy/coach')}>Essayer</Button>
             </li>
           </ul>
         </Card>
@@ -429,7 +342,7 @@ export function HomePage() {
             <h2 className="card-title">Ma watchlist</h2>
           </div>
           <div className="card-head__actions">
-            <Button variant="text" size="sm" icon={Plus} onClick={() => setFavoriteOpen(true)}>
+            <Button variant="text" size="sm" icon={Star} onClick={() => setFavoriteOpen(true)}>
               Ajouter
             </Button>
             <Button variant="text" size="sm" trailingIcon={ArrowRight} onClick={() => navigate('/markets')}>
@@ -504,75 +417,14 @@ export function HomePage() {
           </ul>
         )}
         <p className="watchlist-foot">
-          {providerInfo.isDemo
-            ? 'Cotations générées par le moteur de démonstration TradeLab — DONNÉES SIMULÉES, sans lien avec les marchés réels.'
-            : 'Cotations fournies par la source de marché configurée ; le délai dépend du fournisseur.'}
+          {providerInfo.kind === 'live'
+            ? `Cotations fournies par ${providerInfo.source} ; le délai dépend du fournisseur.${lastRefreshAt ? ` Dernière actualisation : ${formatTime(lastRefreshAt)}.` : ''}`
+            : 'Aucune cotation disponible pour le moment. Vérifiez votre connexion puis actualisez les cours.'}
         </p>
       </Card>
 
-      {/* Activité récente */}
-      <Card variant="filled" className="home-activity">
-        <div className="card-head">
-          <div>
-            <p className="eyebrow">Journal</p>
-            <h2 className="card-title">Activité récente</h2>
-          </div>
-          {data.transactions.length > 0 ? (
-            <Button variant="text" size="sm" trailingIcon={ArrowRight} onClick={() => navigate('/journal')}>
-              Tout le journal
-            </Button>
-          ) : null}
-        </div>
-        {recentTransactions.length === 0 ? (
-          <EmptyState
-            icon={Clock}
-            title="Aucune opération simulée pour le moment"
-            description="Vos achats et ventes fictifs apparaîtront ici avec leur résultat. Commencez par une petite opération pour découvrir le simulateur."
-            action={
-              <Button variant="tonal" icon={Plus} onClick={() => openTicket({ assetId: simAssetId, side: 'buy' })}>
-                Nouvelle simulation
-              </Button>
-            }
-          />
-        ) : (
-          <ul className="tx-list">
-            {recentTransactions.map((tx) => {
-              const asset = ASSET_MAP[tx.assetId];
-              const isBuy = tx.type === 'buy';
-              const pnl = Number(tx.realizedPnl);
-              return (
-                <li key={tx.id}>
-                  <button type="button" className="tx-row" onClick={() => navigate(txRoute(tx.id))}>
-                    <span className={cx('tx-row__icon', isBuy ? 'tx-row__icon--buy' : 'tx-row__icon--sell')} aria-hidden>
-                      {isBuy ? <ArrowDownRight size={18} /> : <ArrowUpRight size={18} />}
-                    </span>
-                    <span className="tx-row__main">
-                      <span className="tx-row__title">
-                        <strong>{isBuy ? 'Achat' : 'Vente'} · {asset?.name ?? tx.assetId}</strong>
-                      </span>
-                      <span className="tx-row__sub muted small">
-                        {formatQuantity(tx.quantity)} {asset?.symbol ?? ''} à {formatPrice(tx.price, tx.priceCurrency, asset?.precision ?? 2)} · {formatNotificationTime(tx.date)}
-                        {tx.quoteIsDemo ? ' · DONNÉES SIMULÉES' : ''}
-                      </span>
-                    </span>
-                    <span className="tx-row__value">
-                      {isBuy ? (
-                        <span className="num muted">−{formatMoney(tx.netCashFlow.replace('-', ''), tx.portfolioCurrency)}</span>
-                      ) : (
-                        <span className={cx('num', pnl > 0 ? 'tone-positive' : pnl < 0 ? 'tone-negative' : '')}>{formatSignedMoney(tx.realizedPnl, tx.portfolioCurrency)}</span>
-                      )}
-                      <span className="small muted">{isBuy ? 'Achat' : tx.reason === 'stop_loss' ? 'Stop-loss' : tx.reason === 'take_profit' ? 'Take-profit' : 'Vente'}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-
       <p className="home-disclaimer">
-        TradeLab est un outil pédagogique de simulation. Les opérations sont fictives et ne constituent pas des transactions réelles ni des conseils financiers. Les résultats simulés ne préjugent pas des résultats obtenus sur les marchés.
+        TradeLab est un outil pédagogique d’information sur les marchés. Ses contenus ne constituent pas des conseils financiers ni une incitation à investir. Les performances passées ne préjugent pas des résultats futurs.
       </p>
 
       <QuickAddFavorites open={favoriteOpen} onClose={() => setFavoriteOpen(false)} />

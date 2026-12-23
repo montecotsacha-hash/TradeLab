@@ -17,23 +17,16 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
-  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import type { AssetCategory, LearningGoalId, TradingLevel } from '../types';
 import { ASSET_CATEGORIES, CURRENCY_LABELS, SUPPORTED_CURRENCIES } from '../data/assets';
-import { FICTIONAL_CAPITAL_TEXT, DISCLAIMER_TEXT } from '../state/defaults';
+import { DISCLAIMER_TEXT } from '../state/defaults';
 import { TOTAL_LESSONS } from '../data/course';
 import { useApp } from '../state/AppContext';
-import { parseDecimalInput } from '../domain/decimal';
-import { formatMoney, formatQuantity } from '../domain/format';
 import { navigate } from '../router';
 import { BrandMark } from '../components/Brand';
-import { Button, SegmentedButtons, SelectField, TextField, cx } from '../components/ui';
-
-const CAPITAL_PRESETS = [1000, 5000, 10000, 50000];
-const MIN_CAPITAL = 100;
-const MAX_CAPITAL = 10_000_000;
+import { Button, SelectField, TextField, cx } from '../components/ui';
 
 const CATEGORY_ICONS: Record<AssetCategory, LucideIcon> = {
   crypto: Coins,
@@ -57,7 +50,7 @@ const GOAL_OPTIONS: { value: LearningGoalId; label: string; description: string;
   { value: 'financial-analysis', label: 'Bases de l’analyse financière', description: 'Chandeliers, tendances, volumes et indicateurs.', icon: BarChart3 },
 ];
 
-const STEP_TITLES = ['Bienvenue', 'Votre profil', 'Capital virtuel', 'Vos objectifs'];
+const STEP_TITLES = ['Bienvenue', 'Votre profil', 'Vos objectifs'];
 
 function StepHeading({ title, subtitle }: { title: string; subtitle: string }) {
   return (
@@ -107,31 +100,23 @@ export function OnboardingPage() {
   const [currency, setCurrency] = useState('EUR');
   const [markets, setMarkets] = useState<AssetCategory[]>(['crypto', 'stocks']);
   const [level, setLevel] = useState<TradingLevel>('beginner');
-  const [capitalChoice, setCapitalChoice] = useState<string>('10000');
-  const [customCapital, setCustomCapital] = useState('');
   const [goals, setGoals] = useState<LearningGoalId[]>([]);
   const [celebrating, setCelebrating] = useState(false);
 
-  const resolvedCapitalText = capitalChoice === 'custom' ? customCapital : capitalChoice;
-  const parsedCapital = parseDecimalInput(resolvedCapitalText);
-  const capitalValid = Boolean(parsedCapital && parsedCapital.gte(MIN_CAPITAL) && parsedCapital.lte(MAX_CAPITAL));
-  const capitalDisplay = capitalValid && parsedCapital ? formatMoney(parsedCapital, currency, { decimals: parsedCapital.decimalPlaces() === 0 ? 0 : 2 }) : null;
-
   const canContinue = useMemo(() => {
     if (step === 1) return markets.length > 0;
-    if (step === 2) return capitalValid;
-    if (step === 3) return goals.length > 0;
+    if (step === 2) return goals.length > 0;
     return true;
-  }, [step, markets.length, capitalValid, goals.length]);
+  }, [step, markets.length, goals.length]);
 
   const goNext = () => {
     if (!canContinue) return;
-    if (step === 3) {
+    if (step === 2) {
       setCelebrating(true);
       return;
     }
     setDirection(1);
-    setStep((current) => Math.min(3, current + 1));
+    setStep((current) => Math.min(2, current + 1));
   };
 
   const goBack = () => {
@@ -152,7 +137,6 @@ export function OnboardingPage() {
           interestedMarkets: markets,
           level,
           learningGoals: goals,
-          initialCapital: resolvedCapitalText.replace(',', '.'),
         });
         navigate('/home', { replace: true });
       },
@@ -191,7 +175,7 @@ export function OnboardingPage() {
             Bienvenue{name.trim() ? `, ${name.trim()}` : ''} !
           </motion.h1>
           <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-            Votre espace d’apprentissage est prêt{capitalDisplay ? ` avec un portefeuille fictif de ${capitalDisplay}` : ''}.
+            Votre espace d’apprentissage est prêt.
           </motion.p>
           <motion.span className="celebration__badge" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.45 }}>
             <Sparkles size={16} aria-hidden /> Learn. Practice. Improve.
@@ -221,11 +205,11 @@ export function OnboardingPage() {
           Learn. Practice. Improve.
         </motion.h1>
         <motion.p className="onboarding__lead" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.38 }}>
-          Découvrez les marchés, entraînez-vous avec un portefeuille virtuel et apprenez de chaque décision — sans risquer un seul euro.
+          Découvrez les marchés, suivez vos actifs favoris et progressez à votre rythme grâce à des leçons claires et un coach pédagogique.
         </motion.p>
         <motion.div className="onboarding__pillars" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.48 }}>
           <span><GraduationCap size={17} aria-hidden /> {TOTAL_LESSONS} leçons</span>
-          <span><Wallet size={17} aria-hidden /> Simulateur virtuel</span>
+          <span><BarChart3 size={17} aria-hidden /> Marchés en direct</span>
           <span><ShieldCheck size={17} aria-hidden /> 100 % pédagogique</span>
         </motion.div>
         <motion.div className="onboarding__disclaimer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.58 }}>
@@ -249,11 +233,11 @@ export function OnboardingPage() {
           hint="Utilisé pour la salutation sur l’accueil."
         />
         <SelectField
-          label="Devise principale du portefeuille"
+          label="Devise principale"
           value={currency}
           onChange={setCurrency}
           options={SUPPORTED_CURRENCIES.map((code) => ({ value: code, label: CURRENCY_LABELS[code] ?? code }))}
-          hint="Le capital virtuel et les opérations seront exprimés dans cette devise. Les actifs cotés dans une autre devise seront convertis."
+          hint="Les montants affichés dans l’application seront exprimés dans cette devise."
         />
         <div className="field">
           <span className="field__label" id="markets-label">Marchés qui vous intéressent</span>
@@ -276,8 +260,8 @@ export function OnboardingPage() {
           </div>
           <p className="field__hint">
             {markets.length === 0
-              ? 'Choisissez au moins un marché. Forex, indices et matières premières sont suivis mais non simulés dans cette version.'
-              : 'Vous pourrez modifier ces préférences dans les paramètres. La simulation est disponible pour les actions, ETF et cryptomonnaies.'}
+              ? 'Choisissez au moins un marché pour continuer.'
+              : 'Vous pourrez modifier ces préférences dans les paramètres.'}
           </p>
         </div>
         <div className="field">
@@ -295,63 +279,6 @@ export function OnboardingPage() {
             ))}
           </div>
           <p className="field__hint">Le niveau adapte les explications de TradeCoach. Les réponses restent toujours accessibles à tous.</p>
-        </div>
-      </div>
-    );
-  } else if (step === 2) {
-    body = (
-      <div className="onboarding__form">
-        <StepHeading title="Choisissez votre capital virtuel" subtitle="C’est le montant fictif avec lequel vous commencerez à vous entraîner." />
-        <div className="capital-grid" role="radiogroup" aria-label="Montant du capital virtuel">
-          {CAPITAL_PRESETS.map((amount) => {
-            const value = String(amount);
-            const selected = capitalChoice === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={cx('capital-option', selected && 'is-selected')}
-                onClick={() => setCapitalChoice(value)}
-              >
-                <span className="capital-option__amount num">{formatMoney(amount, currency, { decimals: 0 })}</span>
-                <span className="capital-option__mark" aria-hidden>{selected ? <Check size={15} /> : null}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={capitalChoice === 'custom'}
-            className={cx('capital-option capital-option--custom', capitalChoice === 'custom' && 'is-selected')}
-            onClick={() => setCapitalChoice('custom')}
-          >
-            <span className="capital-option__amount">Montant personnalisé</span>
-            <span className="capital-option__mark" aria-hidden>{capitalChoice === 'custom' ? <Check size={15} /> : null}</span>
-          </button>
-        </div>
-        {capitalChoice === 'custom' ? (
-          <TextField
-            label="Montant personnalisé"
-            value={customCapital}
-            onValueChange={setCustomCapital}
-            placeholder="Ex. : 2500"
-            inputMode="decimal"
-            autoComplete="off"
-            suffix={<span className="field__unit">{currency}</span>}
-            hint={`Entre ${formatMoney(MIN_CAPITAL, currency, { decimals: 0 })} et ${formatMoney(MAX_CAPITAL, currency, { decimals: 0 })}.`}
-            error={customCapital.trim() !== '' && !capitalValid ? 'Saisissez un montant compris entre 100 et 10 000 000.' : null}
-          />
-        ) : null}
-        <div className="onboarding__capital-note">
-          <span className="onboarding__capital-icon" aria-hidden>
-            <ShieldCheck size={22} />
-          </span>
-          <div>
-            <h2>{FICTIONAL_CAPITAL_TEXT}</h2>
-            {capitalDisplay ? <p>Capital de départ sélectionné : <strong className="num">{capitalDisplay}</strong>.</p> : null}
-          </div>
         </div>
       </div>
     );
@@ -375,13 +302,13 @@ export function OnboardingPage() {
         <p className="field__hint">
           {goals.length === 0
             ? 'Sélectionnez au moins un objectif pour continuer.'
-            : `${goals.length} objectif${goals.length > 1 ? 's' : ''} sélectionné${goals.length > 1 ? 's' : ''}. Les badges récompensent uniquement la progression pédagogique, jamais la fréquence des transactions.`}
+            : `${goals.length} objectif${goals.length > 1 ? 's' : ''} sélectionné${goals.length > 1 ? 's' : ''}. Les badges récompensent uniquement la progression pédagogique.`}
         </p>
       </div>
     );
   }
 
-  const progressPct = step === 0 ? 0 : (step / 4) * 100;
+  const progressPct = step === 0 ? 0 : (step / 3) * 100;
 
   return (
     <div className="onboarding">
@@ -393,7 +320,7 @@ export function OnboardingPage() {
               <ArrowLeft size={20} aria-hidden />
             </button>
             <span className="onboarding__step-label">
-              Étape {step + 1} sur 4 · {STEP_TITLES[step]}
+              Étape {step + 1} sur 3 · {STEP_TITLES[step]}
             </span>
             <span className="onboarding__top-spacer" />
           </header>
@@ -438,11 +365,11 @@ export function OnboardingPage() {
               <Button
                 variant="filled"
                 size="lg"
-                trailingIcon={step === 3 ? Sparkles : ArrowRight}
+                trailingIcon={step === 2 ? Sparkles : ArrowRight}
                 disabled={!canContinue}
                 onClick={goNext}
               >
-                {step === 3 ? 'Terminer et entrer' : 'Continuer'}
+                {step === 2 ? 'Terminer et entrer' : 'Continuer'}
               </Button>
             </>
           )}

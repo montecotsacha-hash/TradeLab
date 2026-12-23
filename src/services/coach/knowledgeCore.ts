@@ -43,7 +43,7 @@ export const CORE_ENTRIES: CoachKnowledgeEntry[] = [
       "Le Forex (foreign exchange) est le marché mondial des devises. Il fonctionne en continu du lundi au vendredi, grâce aux places financières réparties sur plusieurs fuseaux horaires.",
       "Une paire s'écrit avec une devise de base puis une devise de cotation : EUR/USD à 1,0850 signifie que 1 euro vaut 1,0850 dollar américain.",
       "Les cours des devises réagissent notamment aux taux d'intérêt des banques centrales, à l'inflation, à la croissance et aux flux commerciaux.",
-      "Dans TradeLab, les paires Forex servent au suivi et à la conversion des portefeuilles. Leur achat/vente n'est pas simulé dans cette version.",
+      "Dans TradeLab, les paires Forex sont consultables pour suivre l'évolution des devises et comprendre leurs cotations.",
     ],
     example:
       "Si EUR/USD passe de 1,0850 à 1,1000, l'euro s'est apprécié face au dollar : il faut davantage de dollars pour acheter un euro.",
@@ -54,7 +54,7 @@ export const CORE_ENTRIES: CoachKnowledgeEntry[] = [
     ],
     uncertainties: [
       "Aucun raisonnement ne permet de connaître à l'avance la direction future d'une paire.",
-      "Le Forex réel se négocie souvent avec effet de levier, ce qui amplifie fortement les pertes ; ce mécanisme n'est pas simulé dans TradeLab.",
+      "Le Forex réel se négocie souvent avec effet de levier, ce qui amplifie fortement les pertes.",
     ],
     followUps: ['Quelle est la différence entre une action et un ETF ?', "Qu'est-ce que le spread ?", 'Comment fonctionne la conversion de devise ?'],
     termIds: ['forex', 'devise-de-base', 'spread', 'conversion-de-devise'],
@@ -170,7 +170,7 @@ export const CORE_ENTRIES: CoachKnowledgeEntry[] = [
     uncertainties: [
       "Un stop-loss ne garantit pas le prix d'exécution : un gap ou une chute rapide peut l'exécuter plus bas que prévu.",
       "Un stop-loss trop serré peut sortir d'une position avant que le scénario initial ne se réalise.",
-      "TradeLab reproduit ce risque : la sortie automatique simulée se fait au dernier cours disponible, pas au niveau théorique.",
+      "Même un ordre stop devient un ordre au marché une fois déclenché : le prix obtenu peut être moins favorable que le niveau prévu.",
     ],
     followUps: ['Comment calculer la taille de ma position ?', "Qu'est-ce que le take-profit ?", "Qu'est-ce qu'un ratio risque/rendement ?"],
     termIds: ['stop-loss', 'gap', 'glissement', 'volatilite'],
@@ -229,13 +229,13 @@ export const CORE_ENTRIES: CoachKnowledgeEntry[] = [
       "Un indice boursier mesure la performance agrégée d'un panier d'actions, selon des règles de composition et de pondération.",
       "Le CAC 40 regroupe 40 grandes entreprises françaises ; le S&P 500 suit environ 500 grandes sociétés américaines ; le Nasdaq 100 est très orienté technologie.",
       "Un indice qui monte ne signifie pas que toutes ses composantes montent : il reflète une tendance moyenne pondérée.",
-      "Un indice ne s'achète pas directement. On peut le suivre ou s'y exposer via des ETF ou des produits dérivés. TradeLab affiche les indices pour le suivi uniquement.",
+      "Un indice ne s'achète pas directement. On peut le suivre ou s'y exposer via des ETF ou des produits dérivés.",
     ],
     example:
       "Pour un indice équipondéré de trois actions qui gagnent respectivement +10 %, +2 % et −4 %, la variation moyenne est de (10 + 2 − 4) ÷ 3 = +2,67 %.",
     uncertainties: [
       "Un indice concentré sur un secteur ou quelques grandes valeurs peut être plus volatil qu'il n'y paraît.",
-      "Les contrats à terme et CFD sur indices ne sont pas simulés dans TradeLab : ils exigent des règles de marge et d'échéance spécifiques.",
+      "Les contrats à terme et CFD sur indices exigent des règles de marge et d'échéance spécifiques qui les rendent plus complexes que les actions ou les ETF.",
     ],
     followUps: ["Qu'est-ce qu'un ETF ?", "Qu'est-ce qu'une action ?", "Explique-moi les tendances."],
     termIds: ['indice-boursier', 'etf', 'ponderation', 'tendance'],
@@ -262,13 +262,13 @@ export const CORE_ENTRIES: CoachKnowledgeEntry[] = [
       "Les matières premières regroupent les métaux (or, argent, platine), l'énergie (pétrole, gaz naturel) et les produits agricoles.",
       "Leur prix dépend de l'offre, de la demande industrielle, des stocks, du coût de transport et du contexte géopolitique.",
       "Les investisseurs s'y exposent souvent via des contrats à terme, des ETF adossés à la matière ou des dérivés, rarement par stockage physique.",
-      "Dans TradeLab, l'or, l'argent, le pétrole WTI, le gaz naturel et le platine sont consultables pour le suivi ; leur simulation n'est pas activée dans cette version.",
+      "Dans TradeLab, l'or, l'argent, le pétrole WTI, le gaz naturel et le platine sont consultables pour suivre leurs cotations.",
     ],
     example:
       "L'or se cote par once troy (environ 31,1 grammes). Si l'once passe de 2 600 $ à 2 730 $, elle progresse d'environ 5 %.",
     uncertainties: [
       "Les matières premières peuvent être très volatiles et dépendre d'événements imprévisibles.",
-      "Les contrats à terme comportent des échéances, des rôles de position et des appels de marge qui ne sont pas simulés dans TradeLab.",
+      "Les contrats à terme comportent des échéances, des rôles de position et des appels de marge qui augmentent leur complexité.",
     ],
     followUps: ["Qu'est-ce qu'un contrat à terme ?", "Explique-moi la diversification.", "Qu'est-ce que la volatilité ?"],
     termIds: ['matiere-premiere', 'contrat-a-terme', 'once-troy', 'volatilite'],
@@ -292,9 +292,9 @@ export const CORE_ENTRIES: CoachKnowledgeEntry[] = [
     simple:
       "En simple : acheter ouvre une position, vendre la ferme en tout ou en partie. La différence entre le prix de vente et le coût d'achat donne le résultat.",
     facts: [
-      "TradeLab simule uniquement des positions longues au comptant : on achète d'abord un actif, puis on le revend. On ne peut pas vendre un actif que l'on ne détient pas.",
-      "À l'achat, le solde disponible diminue du montant de l'opération et des frais simulés. La position stocke la quantité et le prix moyen d'entrée.",
-      "À la vente, le portefeuille reçoit le produit de la vente diminué des frais. Le résultat réalisé est la différence entre ce produit net et le coût de revient de la partie vendue.",
+      "Au comptant, on achète d'abord un actif puis on le revend : c'est une position longue. Vendre un actif que l'on ne détient pas s'appelle une vente à découvert, beaucoup plus risquée.",
+      "À l'achat, le coût total comprend le montant de l'opération et les frais de courtage. La position retient la quantité et le prix moyen d'entrée.",
+      "À la vente, le produit net est le montant de la vente diminué des frais. Le résultat réalisé est la différence entre ce produit net et le coût de revient de la partie vendue.",
       "Une vente partielle réduit la quantité et le coût de revient proportionnellement, sans changer le prix moyen d'entrée.",
     ],
     example:

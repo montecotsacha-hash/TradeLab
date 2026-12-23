@@ -13,8 +13,8 @@ export const MODULE_2_LESSONS: Lesson[] = [
       {
         title: "Ouvrir une position longue",
         body: [
-          "Dans TradeLab, la première version simule uniquement les positions longues au comptant : vous achetez d'abord un actif, puis vous le revendez. Vous ne pouvez pas vendre un actif que vous ne détenez pas.",
-          "À l'achat, le portefeuille paie le montant de l'opération et les frais simulés. La position apparaît avec une quantité et un prix moyen d'entrée. Le solde disponible diminue du coût total.",
+          "Au comptant, on achète d'abord un actif puis on le revend : c'est une position longue. Vous ne pouvez pas vendre un actif que vous ne détenez pas sans passer par une vente à découvert, beaucoup plus risquée.",
+          "À l'achat, le coût total comprend le montant de l'opération et les frais de courtage. La position retient une quantité et un prix moyen d'entrée.",
         ],
         illustration: "market-order",
         illustrationCaption: "Achat : le cash diminue, la position augmente. Vente : l'inverse, avec un résultat réalisé.",
@@ -35,7 +35,7 @@ export const MODULE_2_LESSONS: Lesson[] = [
     example: {
       title: 'Exemple pratique : 10 actions à 25 €',
       body: [
-        "Vous achetez 10 actions à 25 €. Le montant brut est de 250 €. Avec 0,10 % de frais simulés, les frais sont de 0,25 € et le coût total ressort à 250,25 €.",
+        "Vous achetez 10 actions à 25 €. Le montant brut est de 250 €. Avec 0,10 % de frais de courtage, les frais sont de 0,25 € et le coût total ressort à 250,25 €.",
         "Si vous revendez les 10 actions à 30 €, le montant brut est de 300 €, les frais de 0,30 € et le produit net de 299,70 €. Le résultat réalisé est de 299,70 − 250,25 = 49,45 €.",
       ],
       takeaway: "Les frais réduisent le gain et aggravent la perte : il faut en tenir compte dès le départ.",
@@ -212,7 +212,7 @@ export const MODULE_2_LESSONS: Lesson[] = [
       {
         title: "Quand l'utiliser ?",
         body: [
-          "L'ordre au marché est utile quand la priorité est d'entrer ou de sortir sans attendre. C'est aussi le comportement du simulateur TradeLab : l'opération est exécutée au dernier cours disponible, avec un prix d'exécution affiché avant validation.",
+          "L'ordre au marché est utile quand la priorité est d'entrer ou de sortir sans attendre. Le prix d'exécution dépend du marché au moment de l'envoi : il peut différer du dernier cours affiché.",
           "Le risque principal est de subir un prix moins favorable que prévu. Un ordre au marché ne protège pas contre un mouvement brutal entre l'envoi et l'exécution.",
         ],
         bullets: [

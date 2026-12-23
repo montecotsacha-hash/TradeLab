@@ -20,13 +20,13 @@ export const BASIC_CHART_ENTRIES: CoachKnowledgeEntry[] = [
       "Un ordre au marché demande une exécution immédiate au meilleur prix disponible sur le carnet d'ordres.",
       "Le prix obtenu peut différer de celui affiché juste avant l'envoi : cet écart s'appelle le glissement (slippage).",
       "Le glissement est plus important quand le marché est peu liquide, très volatil ou que l'ordre est volumineux.",
-      "Dans TradeLab, l'opération est exécutée au dernier cours disponible, sous réserve que la cotation soit suffisamment fraîche.",
+      "Un ordre au marché ne fixe pas de prix : il se contente d'exiger la meilleure exécution possible au moment où il arrive sur le marché.",
     ],
     example:
       "Si l'action affiche 100,00 € à l'achat et 100,05 € à la vente, un ordre d'achat au marché se heurte d'abord à 100,05 €, puis aux niveaux suivants si la quantité est importante.",
     uncertainties: [
       "Le prix d'exécution exact n'est jamais connu avant l'exécution réelle.",
-      "En simulation, le glissement n'est pas modélisé : le prix retenu est celui de la cotation affichée.",
+      "Le glissement est difficile à prévoir : il dépend de la liquidité disponible à l'instant exact de l'exécution.",
     ],
     followUps: ["Quelle est la différence avec un ordre limite ?", "Qu'est-ce que le spread ?", "Qu'est-ce que la liquidité ?"],
     termIds: ['ordre-au-marche', 'glissement', 'spread', 'liquidite'],
@@ -57,7 +57,7 @@ export const BASIC_CHART_ENTRIES: CoachKnowledgeEntry[] = [
       "Une action cote 100 €. Un achat limite à 95 € est exécuté si le cours descend à 95 € ou moins. S'il monte directement à 108 €, l'ordre reste nonexécuté.",
     uncertainties: [
       "Être exécuté à votre limite ne garantit pas que le prix était le « bon » : le marché peut continuer à baisser.",
-      "TradeLab v1 simule des exécutions immédiates au cours disponible et n'inclut pas de carnet d'ordres limites.",
+      "Un ordre limite reste dans le carnet d'ordres jusqu'à exécution ou annulation, ce qui demande de suivre sa validité.",
     ],
     followUps: ["Qu'est-ce qu'un ordre au marché ?", "Qu'est-ce que le carnet d'ordres ?", "Comment placer un stop-loss ?"],
     termIds: ['ordre-limite', 'carnet-d-ordres', 'ordre-au-marche', 'execution'],
@@ -93,7 +93,7 @@ export const BASIC_CHART_ENTRIES: CoachKnowledgeEntry[] = [
       "La volatilité passée ne garantit pas la volatilité future : elle peut augmenter brutalement.",
       "Une volatilité faible peut donner une fausse impression de sécurité.",
     ],
-    followUps: ['Comment calculer la taille de ma position ?', "Pourquoi mon opération est perdante ?", "Qu'est-ce qu'un stop-loss ?"],
+    followUps: ['Comment calculer la taille de ma position ?', "Comment gérer le risque ?", "Qu'est-ce qu'un stop-loss ?"],
     termIds: ['volatilite', 'ecart-type', 'risque-par-operation', 'stop-loss'],
   },
   {

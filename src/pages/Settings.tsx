@@ -11,7 +11,6 @@ import {
   Download,
   ExternalLink,
   FileJson,
-  FileSpreadsheet,
   Code,
   HardDrive,
   Info,
@@ -51,8 +50,8 @@ import {
 } from '../services/device';
 import { APP_NAME, APP_REPO_URL, APP_VERSION, DISCLAIMER_TEXT } from '../state/defaults';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, parseHexColor } from '../theme/scheme';
-import { downloadBackup, downloadJournalCsv, validateBackupFile } from '../services/exportImport';
-import { formatDateTime, formatMoney } from '../domain/format';
+import { downloadBackup, validateBackupFile } from '../services/exportImport';
+import { formatDateTime } from '../domain/format';
 import { BrandMark } from '../components/Brand';
 import {
   Button,
@@ -120,7 +119,7 @@ export function SettingsPage({ section }: { section: string | null }) {
 
   // Données
   const [pendingImport, setPendingImport] = useState<{ file: Awaited<ReturnType<typeof validateBackupFile>>; fileName: string } | null>(null);
-  const [confirmReset, setConfirmReset] = useState<'portfolio' | 'academy' | 'app' | null>(null);
+  const [confirmReset, setConfirmReset] = useState<'academy' | 'app' | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   // Synchronisation
@@ -230,10 +229,10 @@ export function SettingsPage({ section }: { section: string | null }) {
   };
 
   const handleCurrencyConfirm = () => {
-    const success = actions.changeCurrencyAndResetPortfolio(currencyChoice);
+    const success = actions.changeCurrency(currencyChoice);
     setConfirmCurrency(false);
     if (success) {
-      showToast(`Devise principale mise à jour (${currencyChoice}). Le portefeuille virtuel a été réinitialisé.`, 'success');
+      showToast(`Devise principale mise à jour (${currencyChoice}).`, 'success');
     } else {
       setCurrencyChoice(data.settings.currency);
       showToast('La devise n’a pas pu être modifiée.', 'error');
@@ -278,10 +277,7 @@ export function SettingsPage({ section }: { section: string | null }) {
     const kind = confirmReset;
     setConfirmReset(null);
     if (!kind) return;
-    if (kind === 'portfolio') {
-      actions.resetPortfolio();
-      showToast('Portefeuille virtuel réinitialisé. Le capital initial est conservé.', 'success');
-    } else if (kind === 'academy') {
+    if (kind === 'academy') {
       actions.resetAcademy();
       showToast('Progression Academy réinitialisée.', 'success');
     } else if (kind === 'app') {
@@ -299,14 +295,6 @@ export function SettingsPage({ section }: { section: string | null }) {
     const result = downloadBackup(data);
     showToast(
       result === 'saved' ? 'Sauvegarde JSON exportée.' : 'Export JSON complet téléchargé.',
-      'success',
-    );
-  };
-
-  const handleExportCsv = () => {
-    const result = downloadJournalCsv(data.transactions, data.journal);
-    showToast(
-      result === 'saved' ? 'Journal exporté.' : 'Export CSV du journal téléchargé.',
       'success',
     );
   };
@@ -442,8 +430,6 @@ export function SettingsPage({ section }: { section: string | null }) {
     }
   };
 
-  const initialCapitalLabel = useMemo(() => formatMoney(data.portfolio.initialCapital, data.portfolio.currency), [data.portfolio.initialCapital, data.portfolio.currency]);
-
   if (!app.hydrated) return null;
 
   return (
@@ -528,16 +514,16 @@ export function SettingsPage({ section }: { section: string | null }) {
               <span className="settings-card__icon" aria-hidden><ArrowRightLeft size={20} /></span>
               <div>
                 <h2 className="card-title">Devise principale</h2>
-                <p className="muted small">Devise du portefeuille virtuel : {data.settings.currency} · capital initial {initialCapitalLabel}.</p>
+                <p className="muted small">Devise actuelle : {data.settings.currency}.</p>
               </div>
             </div>
             <div className="settings-row">
               <SelectField
-                label="Devise du portefeuille"
+                label="Devise principale"
                 value={currencyChoice}
                 onChange={setCurrencyChoice}
                 options={SUPPORTED_CURRENCIES.map((code) => ({ value: code, label: CURRENCY_LABELS[code] ?? code }))}
-                hint="Les actifs cotés dans une autre devise sont convertis à partir des paires Forex disponibles."
+                hint="Cette devise est utilisée pour les montants affichés dans l’application."
                 className="settings-row__field"
               />
               <Button
@@ -548,8 +534,8 @@ export function SettingsPage({ section }: { section: string | null }) {
                 Changer de devise
               </Button>
             </div>
-            <Callout tone="warning" icon={AlertTriangle}>
-              Changer de devise réinitialise le portefeuille virtuel (solde, positions, transactions, journal et historique de performance) avec le même montant numérique de capital initial. Exportez d’abord votre JSON si vous souhaitez conserver vos données.
+            <Callout tone="info">
+              Les actifs cotés dans une autre devise restent affichés dans leur devise de cotation. Le changement de devise n’efface aucune donnée.
             </Callout>
           </Card>
 
@@ -625,24 +611,6 @@ export function SettingsPage({ section }: { section: string | null }) {
               />
               <p className="field__hint">« Système » respecte la préférence de réduction des animations de votre appareil. Le mode « Réduites » remplace les mouvements par des transitions discrètes.</p>
             </div>
-            <div className="field">
-              <span className="field__label">Source des cotations</span>
-              <SegmentedButtons
-                label="Source des cotations"
-                value={data.settings.marketDataMode}
-                onChange={(value) => {
-                  actions.updateSettings({ marketDataMode: value });
-                  showToast(value === 'demo' ? 'Mode démonstration forcé activé.' : 'Source automatique : cotations réelles si disponibles, sinon démonstration.', 'success');
-                }}
-                options={[
-                  { value: 'auto', label: 'Automatique' },
-                  { value: 'demo', label: 'Démonstration' },
-                ]}
-              />
-              <p className="field__hint">
-                « Automatique » interroge d’abord le proxy de marché du serveur (Yahoo Finance par défaut, Twelve Data si une clé est configurée). S’il est injoignable, l’application tente un accès direct (Yahoo Finance, Binance pour la crypto, ExchangeRate-API pour le Forex), puis bascule sur le moteur de démonstration local. Les données de démonstration portent toujours la mention « DONNÉES SIMULÉES ».
-              </p>
-            </div>
           </Card>
 
           {/* Application (PWA / comportement natif) */}
@@ -692,7 +660,7 @@ export function SettingsPage({ section }: { section: string | null }) {
               </div>
             ) : (
               <Callout tone="success" title="TradeLab est installée">
-                L’application s’ouvre en plein écran, avec sa propre icône et ses raccourcis (Simulateur, Academy, Journal, Marchés).
+                L’application s’ouvre en plein écran, avec sa propre icône et ses raccourcis (Accueil, Marchés, Academy).
               </Callout>
             )}
             <div className="field">
@@ -702,7 +670,7 @@ export function SettingsPage({ section }: { section: string | null }) {
                 onChange={handleHapticsToggle}
                 label="Vibrations courtes sur les actions clés"
               />
-              <p className="field__hint">Vibration discrète au changement d’onglet, lors d’une bonne ou mauvaise réponse et après une opération simulée. Disponible sur Android et les navigateurs compatibles ; sans effet sur ordinateur.</p>
+              <p className="field__hint">Vibration discrète au changement d’onglet et lors d’une bonne ou mauvaise réponse. Disponible sur Android et les navigateurs compatibles ; sans effet sur ordinateur.</p>
             </div>
             <div className="settings-app-update">
               <Button variant="tonal" icon={RefreshCw} loading={checkingUpdate} onClick={() => void handleCheckUpdate()}>
@@ -768,7 +736,7 @@ export function SettingsPage({ section }: { section: string | null }) {
               <span className="settings-card__icon" aria-hidden><Database size={20} /></span>
               <div>
                 <h2 className="card-title">Gestion des données</h2>
-                <p className="muted small">Vos données (préférences, portefeuille, transactions, journal, favoris, leçons, conversation) sont stockées dans IndexedDB sur cet appareil.</p>
+                <p className="muted small">Vos données (préférences, favoris, leçons, conversation, synchronisation) sont stockées dans IndexedDB sur cet appareil.</p>
               </div>
             </div>
             <div className="settings-grid-2">
@@ -793,11 +761,6 @@ export function SettingsPage({ section }: { section: string | null }) {
                 <Button variant="tonal" icon={Upload} onClick={() => importInputRef.current?.click()}>Importer une sauvegarde</Button>
               </div>
               <div className="settings-block">
-                <h3 className="settings-block__title"><FileSpreadsheet size={17} aria-hidden /> Export CSV du journal</h3>
-                <p className="muted small">Tableur des opérations et annotations (séparateur point-virgule, encodage UTF-8). {data.transactions.length === 0 ? 'Aucune opération : le fichier contient seulement les colonnes.' : `${data.transactions.length} opération${data.transactions.length > 1 ? 's' : ''} à exporter.`}</p>
-                <Button variant="tonal" icon={Download} onClick={handleExportCsv}>Exporter le journal (CSV)</Button>
-              </div>
-              <div className="settings-block">
                 <h3 className="settings-block__title"><ShieldCheck size={17} aria-hidden /> Stockage local</h3>
                 <p className="muted small">Aucune donnée bancaire ni identifiant de courtier n’est demandé. Le stockage persistant est demandé au navigateur pour limiter les évictions.</p>
                 <span className="tag tag--neutral">IndexedDB · usage local</span>
@@ -808,7 +771,6 @@ export function SettingsPage({ section }: { section: string | null }) {
               <h3 className="settings-block__title"><ShieldAlert size={17} aria-hidden /> Réinitialisations</h3>
               <p className="muted small">Chaque action est définitive sur cet appareil et doit être confirmée. Pensez à exporter votre JSON au préalable.</p>
               <div className="settings-danger__actions">
-                <Button variant="outlined" icon={RotateCcw} onClick={() => setConfirmReset('portfolio')}>Réinitialiser le portefeuille</Button>
                 <Button variant="outlined" icon={RotateCcw} onClick={() => setConfirmReset('academy')}>Réinitialiser la formation</Button>
                 <Button variant="danger" icon={Trash2} onClick={() => setConfirmReset('app')}>Réinitialiser toute l’application</Button>
               </div>
@@ -919,7 +881,7 @@ export function SettingsPage({ section }: { section: string | null }) {
             <details className="settings-credits">
               <summary>Technologies et licences</summary>
               <p className="muted small">
-                TradeLab utilise React, TypeScript, Vite, Motion, Recharts, Lucide, decimal.js, idb, Supabase JS, vite-plugin-pwa et Capacitor pour l’application Android. Les données de démonstration sont générées localement et ne proviennent d’aucun marché réel. TradeCoach s’appuie sur une base pédagogique locale ; aucune IA payante n’est requise.
+                TradeLab utilise React, TypeScript, Vite, Motion, Recharts, Lucide, decimal.js, idb, Supabase JS, vite-plugin-pwa et Capacitor pour l’application Android. Les cours proviennent de sources de marché publiques ou configurées. TradeCoach s’appuie sur une base pédagogique locale ; aucune IA payante n’est requise.
               </p>
             </details>
           </Card>
@@ -929,11 +891,10 @@ export function SettingsPage({ section }: { section: string | null }) {
       {/* Confirmations */}
       <ConfirmDialog
         open={confirmCurrency}
-        title={`Passer le portefeuille en ${currencyChoice} ?`}
-        message={`Le portefeuille virtuel sera réinitialisé avec un capital initial de ${formatMoney(data.portfolio.initialCapital, data.portfolio.currency)} converti en montant numérique identique (${data.portfolio.initialCapital} ${currencyChoice}). Les positions, transactions, le journal et l’historique de performance seront effacés. La progression Academy et vos favoris sont conservés.`}
+        title={`Passer la devise principale en ${currencyChoice} ?`}
+        message="La devise principale sera utilisée pour les montants affichés dans l’application. Votre progression, vos favoris et vos préférences sont conservés."
         confirmLabel={`Changer pour ${currencyChoice}`}
         cancelLabel="Annuler"
-        tone="danger"
         onCancel={() => {
           setConfirmCurrency(false);
           setCurrencyChoice(data.settings.currency);
@@ -946,7 +907,7 @@ export function SettingsPage({ section }: { section: string | null }) {
         title="Remplacer vos données locales par cette sauvegarde ?"
         message={
           pendingImport
-            ? `Fichier : ${pendingImport.fileName}${pendingImport.file.ok ? ` · exporté le ${formatDateTime(pendingImport.file.backup.exportedAt)} avec TradeLab v${pendingImport.file.backup.appVersion}` : ''}. Toutes les données actuelles de cet appareil (portefeuille, journal, favoris, leçons, conversation, préférences) seront remplacées. Cette action est irréversible.`
+            ? `Fichier : ${pendingImport.fileName}${pendingImport.file.ok ? ` · exporté le ${formatDateTime(pendingImport.file.backup.exportedAt)} avec TradeLab v${pendingImport.file.backup.appVersion}` : ''}. Toutes les données actuelles de cet appareil (favoris, leçons, conversation, préférences) seront remplacées. Cette action est irréversible.`
             : ''
         }
         confirmLabel="Importer et remplacer"
@@ -957,19 +918,9 @@ export function SettingsPage({ section }: { section: string | null }) {
       />
 
       <ConfirmDialog
-        open={confirmReset === 'portfolio'}
-        title="Réinitialiser le portefeuille virtuel ?"
-        message="Le solde revient au capital initial. Toutes les positions, transactions, notes de journal et l’historique de performance seront effacés. La formation et les favoris sont conservés."
-        confirmLabel="Réinitialiser le portefeuille"
-        cancelLabel="Annuler"
-        tone="danger"
-        onCancel={() => setConfirmReset(null)}
-        onConfirm={() => void handleResetConfirm()}
-      />
-      <ConfirmDialog
         open={confirmReset === 'academy'}
         title="Réinitialiser la formation ?"
-        message="Toutes les leçons terminées, scores de quiz et badges obtenus seront effacés. Le journal et le portefeuille ne sont pas modifiés."
+        message="Toutes les leçons terminées, scores de quiz et badges obtenus seront effacés. Vos favoris, votre conversation et vos préférences ne sont pas modifiés."
         confirmLabel="Réinitialiser la formation"
         cancelLabel="Annuler"
         tone="danger"
@@ -979,7 +930,7 @@ export function SettingsPage({ section }: { section: string | null }) {
       <ConfirmDialog
         open={confirmReset === 'app'}
         title="Réinitialiser toute l’application ?"
-        message="Toutes les données locales seront supprimées : portefeuille, transactions, journal, favoris, progression Academy, conversation TradeCoach, préférences et sauvegardes locales de synchronisation. L’onboarding s’affichera à nouveau. Exportez votre JSON avant si nécessaire."
+        message="Toutes les données locales seront supprimées : favoris, progression Academy, conversation TradeCoach, préférences et sauvegardes locales de synchronisation. L’onboarding s’affichera à nouveau. Exportez votre JSON avant si nécessaire."
         confirmLabel="Tout effacer et recommencer"
         cancelLabel="Annuler"
         tone="danger"

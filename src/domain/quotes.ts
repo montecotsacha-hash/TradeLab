@@ -1,17 +1,15 @@
 import type { MarketQuote, QuoteFreshness, QuoteMode, QuoteStatus } from '../types';
 
-/** Durée au-delà de laquelle une cotation ne peut plus servir à une opération simulée. */
+/** Durée au-delà de laquelle une cotation est signalée comme périmée. */
 export const QUOTE_MAX_AGE_MS: Record<QuoteMode, number> = {
   realtime: 5 * 60 * 1000,
   delayed: 30 * 60 * 1000,
-  simulated: 10 * 60 * 1000,
 };
 
 export interface QuoteFreshnessInput {
-  isDemo: boolean;
   mode: QuoteMode;
   collectedAt: string;
-  quoteTime: string;
+  quoteTime?: string;
   /** 'collected' : la fraîcheur se mesure à l'heure de collecte (marché fermé ou cotation quotidienne). */
   freshnessBasis?: 'quote' | 'collected';
 }
@@ -22,7 +20,6 @@ function unavailableStatus(detail = 'Aucune cotation disponible pour cet actif.'
     label: 'Indisponible',
     detail,
     usable: false,
-    executable: false,
     ageMs: null,
   };
 }
@@ -45,31 +42,15 @@ export function getQuoteStatusFromMeta(
 ): QuoteStatus {
   if (!meta) return unavailableStatus();
 
-  const simulated = meta.isDemo || meta.mode === 'simulated';
-  const effectiveMode: QuoteMode = simulated ? 'simulated' : meta.mode;
   const age = quoteAgeMs(meta, now);
-  const limit = QUOTE_MAX_AGE_MS[effectiveMode];
+  const limit = QUOTE_MAX_AGE_MS[meta.mode];
 
   if (age > limit) {
     return {
       kind: 'stale',
-      label: simulated ? 'DONNÉES SIMULÉES · périmées' : 'Périmé',
-      detail: simulated
-        ? 'La cotation simulée est trop ancienne : actualisez les cours.'
-        : "Cette cotation est trop ancienne pour servir à une opération. Actualisez les cours ou passez en mode démonstration.",
+      label: 'Périmé',
+      detail: 'Cette cotation est trop ancienne. Actualisez les cours pour obtenir une donnée plus récente.',
       usable: true,
-      executable: false,
-      ageMs: age,
-    };
-  }
-
-  if (simulated) {
-    return {
-      kind: 'simulated',
-      label: 'DONNÉES SIMULÉES',
-      detail: 'Cotation générée par le moteur de démonstration TradeLab.',
-      usable: true,
-      executable: true,
       ageMs: age,
     };
   }
@@ -80,7 +61,6 @@ export function getQuoteStatusFromMeta(
       label: 'Temps réel',
       detail: 'Cotation fournie en temps réel par la source configurée.',
       usable: true,
-      executable: true,
       ageMs: age,
     };
   }
@@ -90,7 +70,6 @@ export function getQuoteStatusFromMeta(
     label: 'Différé',
     detail: 'Cotation différée par le fournisseur. Le délai dépend de l’offre et du marché.',
     usable: true,
-    executable: true,
     ageMs: age,
   };
 }
@@ -107,7 +86,6 @@ export function getQuoteStatus(quote: MarketQuote | null | undefined, now: numbe
 export function freshnessFromStatus(status: QuoteStatus): QuoteFreshness {
   switch (status.kind) {
     case 'realtime':
-    case 'simulated':
       return 'fresh';
     case 'delayed':
       return 'delayed';

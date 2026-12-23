@@ -1,21 +1,18 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
-export type TabRouteName = 'home' | 'markets' | 'simulator' | 'journal' | 'academy';
+export type TabRouteName = 'home' | 'markets' | 'academy';
 
 export type Route =
   | { name: 'home' }
   | { name: 'markets' }
-  | { name: 'simulator' }
-  | { name: 'journal' }
   | { name: 'academy' }
   | { name: 'asset'; id: string; from: TabRouteName | null }
-  | { name: 'transaction'; id: string }
   | { name: 'lesson'; id: string }
   | { name: 'coach'; lessonId: string | null; draft: string | null }
   | { name: 'settings'; section: string | null }
   | { name: 'not-found'; path: string };
 
-const TAB_NAMES: TabRouteName[] = ['home', 'markets', 'simulator', 'journal', 'academy'];
+const TAB_NAMES: TabRouteName[] = ['home', 'markets', 'academy'];
 
 function subscribe(callback: () => void): () => void {
   window.addEventListener('hashchange', callback);
@@ -47,6 +44,9 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 0) return { name: 'home' };
   const [first, second, third] = segments;
 
+  // Anciennes adresses du simulateur et du journal : retour à l'accueil.
+  if (first === 'simulator' || first === 'journal') return { name: 'home' };
+
   if (segments.length === 1 && (TAB_NAMES as string[]).includes(first)) {
     return { name: first as TabRouteName } as Route;
   }
@@ -57,9 +57,6 @@ export function parseRoute(hash: string): Route {
       id: second,
       from: from && (TAB_NAMES as string[]).includes(from) ? (from as TabRouteName) : null,
     };
-  }
-  if (first === 'journal' && second === 'tx' && third) {
-    return { name: 'transaction', id: third };
   }
   if (first === 'academy' && second === 'lesson' && third) {
     return { name: 'lesson', id: third };
@@ -101,16 +98,10 @@ export function routeTitle(route: Route): string {
       return 'Accueil';
     case 'markets':
       return 'Marchés';
-    case 'simulator':
-      return 'Simulateur';
-    case 'journal':
-      return 'Journal';
     case 'academy':
       return 'Academy';
     case 'asset':
       return 'Fiche actif';
-    case 'transaction':
-      return 'Détail de l’opération';
     case 'lesson':
       return 'Leçon';
     case 'coach':
@@ -124,10 +115,6 @@ export function routeTitle(route: Route): string {
 
 export function assetRoute(assetId: string, from?: TabRouteName): string {
   return `/asset/${encodeURIComponent(assetId)}${from ? `?from=${from}` : ''}`;
-}
-
-export function txRoute(txId: string): string {
-  return `/journal/tx/${encodeURIComponent(txId)}`;
 }
 
 export function lessonRoute(lessonId: string): string {
