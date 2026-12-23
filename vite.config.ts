@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => {
       react(),
       marketDevApi(env),
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         injectRegister: null,
         includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'offline.html'],
         manifest: {
@@ -104,7 +104,7 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [/\/api\//],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
-          skipWaiting: false,
+          skipWaiting: true,
         },
         devOptions: { enabled: false },
       }),
