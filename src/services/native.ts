@@ -94,7 +94,10 @@ export function canVibrate(input: { enabled: boolean; hasVibrate: boolean }): bo
 interface TradeLabNativeBridge {
   openExternal?: (url: string) => void;
   saveTextFile?: (filename: string, mimeType: string, content: string) => boolean;
+  downloadAndInstallApk?: (url: string, filename: string) => string;
 }
+
+export type ApkInstallStart = 'started' | 'permission_required' | 'error' | 'unsupported';
 
 /** Pont JavaScript vers l'application Android (défini dans MainActivity.java). */
 function getNativeBridge(): TradeLabNativeBridge | null {
@@ -131,6 +134,22 @@ export function openExternalUrl(url: string): 'native' | 'opened' | 'error' {
     return 'opened';
   }
   return 'error';
+}
+
+/**
+ * Télécharge l'APK de mise à jour dans l'application Android puis lance l'installateur.
+ * « unsupported » indique un ancien APK sans cette fonction native.
+ */
+export function downloadAndInstallApk(url: string, filename: string): ApkInstallStart {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.downloadAndInstallApk !== 'function') return 'unsupported';
+  try {
+    const result = bridge.downloadAndInstallApk(url, filename);
+    if (result === 'started' || result === 'permission_required') return result;
+    return 'error';
+  } catch {
+    return 'error';
+  }
 }
 
 /** Enregistre un fichier texte sur l'appareil via le pont Android. */

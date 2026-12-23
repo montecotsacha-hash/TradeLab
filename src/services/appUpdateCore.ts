@@ -28,6 +28,8 @@ export interface AppUpdateInfo {
   downloadUrl: string;
 }
 
+export type ApkInstallStatus = 'idle' | 'downloading' | 'installing' | 'permission_required' | 'failed';
+
 export interface AppUpdateState {
   checking: boolean;
   available: boolean;
@@ -35,6 +37,8 @@ export interface AppUpdateState {
   dismissed: boolean;
   lastCheckedAt: number | null;
   error: string | null;
+  installStatus: ApkInstallStatus;
+  installMessage: string | null;
 }
 
 /** Retire un éventuel préfixe « v » et les espaces autour du tag. */
@@ -115,6 +119,8 @@ export function createAppUpdateStore(initial?: Partial<AppUpdateState>) {
     dismissed: false,
     lastCheckedAt: null,
     error: null,
+    installStatus: 'idle',
+    installMessage: null,
     ...initial,
   };
   const listeners = new Set<() => void>();
@@ -143,7 +149,18 @@ export function createAppUpdateStore(initial?: Partial<AppUpdateState>) {
     markError: (message: string) => update({ checking: false, error: message }),
     setCheckedAt: (now: number) => update({ lastCheckedAt: now }),
     dismiss: () => update({ dismissed: true }),
-    reset: () => update({ checking: false, available: false, info: null, dismissed: false, error: null }),
+    setInstallStatus: (status: ApkInstallStatus, message: string | null = null) =>
+      update({ installStatus: status, installMessage: message }),
+    reset: () =>
+      update({
+        checking: false,
+        available: false,
+        info: null,
+        dismissed: false,
+        error: null,
+        installStatus: 'idle',
+        installMessage: null,
+      }),
   };
 }
 

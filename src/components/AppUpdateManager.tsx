@@ -18,17 +18,38 @@ export function AppUpdateManager() {
   // Le bandeau de release concerne l'APK Android ; la PWA a son propre bandeau de mise à jour.
   if (!hasNativeBridge() || !update.available || update.dismissed || dismissed || !update.info) return null;
 
+  const downloading = update.installStatus === 'downloading';
+  const installing = update.installStatus === 'installing';
+  const working = busy || downloading || installing;
+
+  const bodyText =
+    downloading
+      ? 'Téléchargement de la mise à jour en cours…'
+      : installing
+        ? 'Installation de la mise à jour en cours…'
+        : update.installStatus === 'permission_required'
+          ? 'Autorisez l’installation depuis TradeLab, puis réessayez.'
+          : update.installStatus === 'failed'
+            ? (update.installMessage ?? 'Le téléchargement a échoué. Réessayez.')
+            : 'Téléchargez et installez la mise à jour sans quitter l’application.';
+
+  const buttonLabel = downloading ? 'Téléchargement…' : installing ? 'Installation…' : 'Mettre à jour';
+
   const handleUpdate = async () => {
     setBusy(true);
     try {
       const outcome = await applyAppUpdate();
-      if (outcome === 'opened') {
-        showToast('Téléchargement de la mise à jour ouvert. Installez le fichier une fois prêt.', 'success');
+      if (outcome === 'started') {
+        showToast('Téléchargement de la mise à jour lancé.', 'success');
+      } else if (outcome === 'permission_required') {
+        showToast('Autorisez l’installation depuis TradeLab, puis réessayez.', 'info');
+      } else if (outcome === 'opened') {
+        showToast('Téléchargement ouvert dans le navigateur.', 'success');
         setDismissed(true);
       } else if (outcome === 'unavailable') {
         showToast('Mise à jour indisponible pour le moment.', 'info');
       } else {
-        showToast('Impossible d’ouvrir le téléchargement. Ouvrez la page GitHub de la version.', 'error');
+        showToast('Téléchargement de la mise à jour impossible. Réessayez.', 'error');
       }
     } finally {
       setBusy(false);
@@ -42,14 +63,20 @@ export function AppUpdateManager() {
       </span>
       <div className="update-banner__body">
         <strong>Nouvelle version TradeLab {update.info.version}</strong>
-        <span>Téléchargez l’APK pour installer la mise à jour.</span>
+        <span>{bodyText}</span>
       </div>
       <div className="update-banner__actions">
-        <button type="button" className="update-banner__btn" onClick={() => void handleUpdate()} disabled={busy}>
+        <button type="button" className="update-banner__btn" onClick={() => void handleUpdate()} disabled={working}>
           <Download size={16} aria-hidden />
-          {busy ? 'Ouverture…' : 'Télécharger'}
+          {buttonLabel}
         </button>
-        <button type="button" className="update-banner__close" aria-label="Plus tard" onClick={() => setDismissed(true)}>
+        <button
+          type="button"
+          className="update-banner__close"
+          aria-label="Plus tard"
+          onClick={() => setDismissed(true)}
+          disabled={working}
+        >
           <X size={16} aria-hidden />
         </button>
       </div>

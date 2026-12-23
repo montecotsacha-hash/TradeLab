@@ -4,6 +4,7 @@ import {
   __resetNativeStateForTests,
   canVibrate,
   detectPlatform,
+  downloadAndInstallApk,
   getHapticPattern,
   getInstallInstructions,
   getNativeSnapshot,
@@ -96,6 +97,27 @@ describe('Pont natif Android (mises à jour et exports)', () => {
       'https://example.com/TradeLab.apk',
       ['journal.csv', 'text/csv', 'a;b'],
     ]);
+  });
+
+  it('lance le téléchargement et l’installation de l’APK via le pont', () => {
+    const calls: unknown[] = [];
+    (globalThis as { window?: unknown }).window = {
+      TradeLabNative: {
+        downloadAndInstallApk: (url: string, filename: string) => {
+          calls.push([url, filename]);
+          return filename === 'permission.apk' ? 'permission_required' : 'started';
+        },
+      },
+    };
+    expect(downloadAndInstallApk('https://example.com/TradeLab-1.8.0.apk', 'TradeLab-1.8.0.apk')).toBe('started');
+    expect(downloadAndInstallApk('https://example.com/TradeLab-1.8.0.apk', 'permission.apk')).toBe('permission_required');
+    expect(calls).toEqual([
+      ['https://example.com/TradeLab-1.8.0.apk', 'TradeLab-1.8.0.apk'],
+      ['https://example.com/TradeLab-1.8.0.apk', 'permission.apk'],
+    ]);
+    // Ancien APK sans cette fonction native : repli géré par l'appelant.
+    (globalThis as { window?: unknown }).window = { TradeLabNative: { openExternal: () => undefined } };
+    expect(downloadAndInstallApk('https://example.com/app.apk', 'app.apk')).toBe('unsupported');
   });
 
   it('retombe sur un téléchargement web classique sans pont', () => {

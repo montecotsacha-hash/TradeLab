@@ -61,6 +61,14 @@ describe('Détection de nouvelle version TradeLab', () => {
     expect(store.getSnapshot().available).toBe(false);
     store.setCheckedAt(123);
     expect(store.getSnapshot().lastCheckedAt).toBe(123);
+    store.setInstallStatus('downloading', 'Téléchargement…');
+    expect(store.getSnapshot().installStatus).toBe('downloading');
+    expect(store.getSnapshot().installMessage).toBe('Téléchargement…');
+    store.setInstallStatus('failed', 'Échec');
+    expect(store.getSnapshot().installStatus).toBe('failed');
+    store.reset();
+    expect(store.getSnapshot().installStatus).toBe('idle');
+    expect(store.getSnapshot().installMessage).toBeNull();
     unsubscribe();
     store.setCheckedAt(456);
     expect(listener).toHaveBeenCalled();

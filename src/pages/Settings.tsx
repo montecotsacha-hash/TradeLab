@@ -135,6 +135,7 @@ export function SettingsPage({ section }: { section: string | null }) {
   const pwa = usePwaState();
   const appUpdate = useAppUpdateState();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updatingApp, setUpdatingApp] = useState(false);
   const [updateMessage, setUpdateMessage] = useState<{ tone: 'info' | 'success' | 'warning' | 'error'; text: string } | null>(null);
   const [storage, setStorage] = useState<StorageStatus | null>(null);
   const [protectingStorage, setProtectingStorage] = useState(false);
@@ -371,7 +372,12 @@ export function SettingsPage({ section }: { section: string | null }) {
       const snapshot = getAppUpdateSnapshot();
       const releaseInfo = snapshot.info;
       if (releaseResult === 'update' && releaseInfo) {
-        setUpdateMessage({ tone: 'success', text: `Nouvelle version ${releaseInfo.version} disponible. Touchez « Mettre à jour » pour la télécharger.` });
+        setUpdateMessage({
+          tone: 'success',
+          text: hasNativeBridge()
+            ? `Nouvelle version ${releaseInfo.version} disponible. Touchez « Mettre à jour » pour la télécharger et l’installer.`
+            : `Nouvelle version ${releaseInfo.version} disponible sur GitHub.`,
+        });
         showToast('Nouvelle version disponible.', 'success');
       } else if (pwaResult === 'update') {
         setUpdateMessage({ tone: 'success', text: 'Une nouvelle version est prête. Redémarrez l’application pour l’installer.' });
@@ -388,6 +394,20 @@ export function SettingsPage({ section }: { section: string | null }) {
       }
     } finally {
       setCheckingUpdate(false);
+    }
+  };
+
+  const handleApplyUpdate = async () => {
+    setUpdatingApp(true);
+    try {
+      const outcome = await applyAppUpdate();
+      if (outcome === 'started') showToast('Téléchargement de la mise à jour lancé.', 'success');
+      else if (outcome === 'permission_required') showToast('Autorisez l’installation depuis TradeLab, puis réessayez.', 'info');
+      else if (outcome === 'opened') showToast('Téléchargement ouvert dans le navigateur.', 'success');
+      else if (outcome === 'unavailable') showToast('Mise à jour indisponible.', 'info');
+      else showToast('Téléchargement de la mise à jour impossible.', 'error');
+    } finally {
+      setUpdatingApp(false);
     }
   };
 
@@ -698,22 +718,34 @@ export function SettingsPage({ section }: { section: string | null }) {
                 </Button>
               ) : null}
             </div>
-            {appUpdate.available && appUpdate.info ? (
-              <div className="settings-app-update">
-                <Callout tone="success" title={`Nouvelle version ${appUpdate.info.version}`}>
-                  {hasNativeBridge()
-                    ? 'Téléchargez la nouvelle version de l’application.'
-                    : 'Une nouvelle version est disponible sur GitHub.'}
-                </Callout>
-                <Button variant="filled" icon={Download} onClick={() => void applyAppUpdate().then((outcome) => {
-                  if (outcome === 'opened') showToast('Téléchargement ouvert. Installez le fichier une fois prêt.', 'success');
-                  else if (outcome === 'unavailable') showToast('Mise à jour indisponible.', 'info');
-                  else showToast('Impossible d’ouvrir le téléchargement.', 'error');
-                })}>
-                  Mettre à jour
-                </Button>
-              </div>
-            ) : null}
+            {appUpdate.available && appUpdate.info ? (() => {
+              const downloading = appUpdate.installStatus === 'downloading';
+              const installing = appUpdate.installStatus === 'installing';
+              const working = updatingApp || downloading || installing;
+              return (
+                <div className="settings-app-update">
+                  <Callout tone="success" title={`Nouvelle version ${appUpdate.info.version}`}>
+                    {hasNativeBridge()
+                      ? 'Téléchargez et installez la nouvelle version sans quitter l’application.'
+                      : 'Une nouvelle version est disponible sur GitHub.'}
+                  </Callout>
+                  {hasNativeBridge() && appUpdate.installMessage ? (
+                    <Callout tone={appUpdate.installStatus === 'failed' ? 'warning' : 'info'}>
+                      {appUpdate.installMessage}
+                    </Callout>
+                  ) : null}
+                  <Button
+                    variant="filled"
+                    icon={Download}
+                    loading={working}
+                    disabled={working}
+                    onClick={() => void handleApplyUpdate()}
+                  >
+                    {downloading ? 'Téléchargement…' : installing ? 'Installation…' : 'Mettre à jour'}
+                  </Button>
+                </div>
+              );
+            })() : null}
             {updateMessage ? <Callout tone={updateMessage.tone}>{updateMessage.text}</Callout> : null}
             <p className="field__hint">Les mises à jour sont aussi vérifiées automatiquement à chaque retour dans l’application.</p>
             <div className="settings-app-tools">
