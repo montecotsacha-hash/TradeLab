@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F7F9FF" />
+    <title>Hors ligne — TradeLab</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #f4f6fb;
+        color: #1a1c1e;
+        font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
+        text-align: center;
+      }
+      main {
+        max-width: 440px;
+        padding: 32px 26px;
+        border-radius: 30px;
+        background: #ffffff;
+        box-shadow: 0 10px 30px rgb(26 28 30 / 0.08);
+      }
+      .mark {
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 22px;
+        background: linear-gradient(135deg, #586a82, #2e7379);
+        color: #fff;
+        font-weight: 700;
+        font-size: 24px;
+      }
+      h1 { margin: 0 0 10px; font-size: 24px; letter-spacing: -0.02em; }
+      p { margin: 0 0 12px; color: #4c5158; font-size: 14.5px; line-height: 1.55; }
+      ul { text-align: left; margin: 14px 0 20px; padding-left: 20px; color: #4c5158; font-size: 13.5px; line-height: 1.6; }
+      button {
+        min-height: 46px;
+        padding: 0 24px;
+        border: none;
+        border-radius: 999px;
+        background: #586a82;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:active { transform: scale(0.97); }
+      small { display: block; margin-top: 16px; color: #6b7078; font-size: 11.5px; line-height: 1.5; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">TL</div>
+      <h1>Vous êtes hors ligne</h1>
+      <p>TradeLab n’a pas pu charger cette page car aucune connexion réseau n’est disponible.</p>
+      <ul>
+        <li>Les fonctions locales (simulateur, journal, leçons, TradeCoach) restent utilisables lorsque l’application a déjà été ouverte une première fois.</li>
+        <li>Le mode démonstration produit des <strong>DONNÉES SIMULÉES</strong> sans connexion.</li>
+        <li>Les cotations en direct et la synchronisation cloud facultative attendront la reconnexion.</li>
+      </ul>
+      <button type="button" onclick="window.location.reload()">Réessayer</button>
+      <small>TradeLab est un outil pédagogique de simulation. Aucune transaction réelle n’est possible.</small>
+    </main>
+  </body>
+</html>

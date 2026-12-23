@@ -1,0 +1,51 @@
+{
+  "name": "tradelab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TradeLab — application pédagogique de trading simulé (PWA installable, Android, Windows, macOS).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "preview": "vite preview --host 127.0.0.1",
+    "start": "node server/index.mjs",
+    "icons": "node scripts/generate-icons.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:build": "cd android && gradlew.bat assembleDebug"
+  },
+  "keywords": [
+    "trading",
+    "simulation",
+    "education",
+    "pwa",
+    "material-you"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "decimal.js": "^10.6.0",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
