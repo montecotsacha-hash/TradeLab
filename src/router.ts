@@ -11,7 +11,7 @@ export type Route =
   | { name: 'asset'; id: string; from: TabRouteName | null }
   | { name: 'transaction'; id: string }
   | { name: 'lesson'; id: string }
-  | { name: 'coach'; lessonId: string | null }
+  | { name: 'coach'; lessonId: string | null; draft: string | null }
   | { name: 'settings'; section: string | null }
   | { name: 'not-found'; path: string };
 
@@ -65,7 +65,8 @@ export function parseRoute(hash: string): Route {
     return { name: 'lesson', id: third };
   }
   if (first === 'academy' && second === 'coach') {
-    return { name: 'coach', lessonId: query.get('lesson') };
+    const draft = query.get('q');
+    return { name: 'coach', lessonId: query.get('lesson'), draft: draft ? draft.slice(0, 600) : null };
   }
   if (first === 'settings') {
     return { name: 'settings', section: query.get('section') };

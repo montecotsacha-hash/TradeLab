@@ -5,11 +5,12 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import type { QuoteStatusKind } from '../types';
 import { useUI } from '../state/UIContext';
+import { shouldDismissSheet } from '../services/gestures';
 import { initialsFromName } from '../utils/text';
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -632,7 +634,81 @@ export function Overlay({
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const sheetDismissible = variant === 'sheet' && dismissible;
+  const dragY = useMotionValue(0);
+  const dragRef = useRef({ active: false, pointerId: -1, startY: 0, offsetY: 0, velocityY: 0, lastTime: 0 });
   useOverlayBackButton(open, dismissible, onClose);
+
+  // Entrée d'une feuille : léger glissement depuis le bas (sauf animations réduites).
+  useEffect(() => {
+    if (!open) return;
+    if (variant !== 'sheet') {
+      dragY.set(0);
+      return;
+    }
+    dragRef.current.active = false;
+    if (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced') {
+      dragY.set(0);
+      return;
+    }
+    dragY.set(42);
+    const controls = animate(dragY, 0, { duration: 0.3, ease: [0.2, 0, 0, 1] });
+    return () => controls.stop();
+  }, [open, variant, dragY]);
+
+  // Glissement vers le bas d'une feuille (poignée ou en-tête) pour la fermer.
+  const beginSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!sheetDismissible || event.button !== 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('button, a, input, textarea, select, [role="switch"], [data-no-sheet-drag]')) return;
+    dragRef.current = { active: true, pointerId: event.pointerId, startY: event.clientY, offsetY: 0, velocityY: 0, lastTime: performance.now() };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Capture de pointeur indisponible : le glissement reste suivi tant que le doigt reste sur la zone.
+    }
+  };
+
+  const moveSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag.active || drag.pointerId !== event.pointerId) return;
+    const now = performance.now();
+    const offset = Math.max(0, event.clientY - drag.startY);
+    const elapsed = Math.max(16, now - drag.lastTime);
+    drag.velocityY = ((offset - drag.offsetY) / elapsed) * 1000;
+    drag.offsetY = offset;
+    drag.lastTime = now;
+    dragY.set(offset);
+  };
+
+  const snapSheetBack = () => {
+    if (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced') {
+      dragY.set(0);
+      return;
+    }
+    animate(dragY, 0, { type: 'spring', stiffness: 480, damping: 38 });
+  };
+
+  const endSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag.active || drag.pointerId !== event.pointerId) return;
+    drag.active = false;
+    if (!sheetDismissible) return;
+    const offsetY = Math.max(0, event.clientY - drag.startY);
+    const velocityY = performance.now() - drag.lastTime <= 140 ? drag.velocityY : 0;
+    if (shouldDismissSheet({ offsetY, velocityY })) {
+      onClose();
+      return;
+    }
+    snapSheetBack();
+  };
+
+  const cancelSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag.active || drag.pointerId !== event.pointerId) return;
+    drag.active = false;
+    snapSheetBack();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -673,13 +749,29 @@ export function Overlay({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            initial={{ opacity: 0, y: variant === 'sheet' ? 48 : 0, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: variant === 'sheet' ? 32 : 0, scale: 0.97 }}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
+            style={variant === 'sheet' ? { y: dragY } : undefined}
           >
-            <div className="overlay__handle" aria-hidden />
-            <header className="overlay__header">
+            <div
+              className="overlay__grab"
+              aria-hidden
+              onPointerDown={beginSheetDrag}
+              onPointerMove={moveSheetDrag}
+              onPointerUp={endSheetDrag}
+              onPointerCancel={cancelSheetDrag}
+            >
+              <span className="overlay__handle" />
+            </div>
+            <header
+              className="overlay__header"
+              onPointerDown={beginSheetDrag}
+              onPointerMove={moveSheetDrag}
+              onPointerUp={endSheetDrag}
+              onPointerCancel={cancelSheetDrag}
+            >
               <div className="overlay__heading">
                 {HeaderIcon ? (
                   <span className="overlay__icon" aria-hidden>

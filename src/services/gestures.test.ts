@@ -5,6 +5,7 @@ import {
   PULL_REFRESH_THRESHOLD,
   pullDistance,
   resolveTabSwipe,
+  shouldDismissSheet,
   shouldTriggerPullRefresh,
   stepTab,
 } from './gestures';
@@ -52,5 +53,19 @@ describe('Gestes tactiles natifs', () => {
     expect(stepTab(1.5, 'next', 5)).toBeNull();
     expect(stepTab(5, 'prev', 5)).toBeNull();
     expect(stepTab(0, 'next', 0)).toBeNull();
+  });
+
+  it('ferme une feuille glissée assez loin ou d’un geste vif vers le bas', () => {
+    expect(shouldDismissSheet({ offsetY: 100, velocityY: 0 })).toBe(true);
+    expect(shouldDismissSheet({ offsetY: 92, velocityY: 0 })).toBe(true);
+    expect(shouldDismissSheet({ offsetY: 40, velocityY: 0 })).toBe(false);
+    expect(shouldDismissSheet({ offsetY: 40, velocityY: 800 })).toBe(true);
+    expect(shouldDismissSheet({ offsetY: 10, velocityY: 1500 })).toBe(false);
+    expect(shouldDismissSheet({ offsetY: -50, velocityY: 0 })).toBe(false);
+    expect(shouldDismissSheet({ offsetY: 100, velocityY: -400 })).toBe(true);
+    expect(shouldDismissSheet({ offsetY: Number.NaN, velocityY: 0 })).toBe(false);
+    expect(shouldDismissSheet({ offsetY: 30, velocityY: 500 })).toBe(false);
+    expect(shouldDismissSheet({ offsetY: 20, velocityY: 400, distanceThreshold: 18, minFlickDistance: 10 })).toBe(true);
+    expect(shouldDismissSheet({ offsetY: 50, velocityY: 300, distanceThreshold: 60, velocityThreshold: 250 })).toBe(true);
   });
 });

@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Search,
   Send,
+  Share2,
   ShieldCheck,
   Sparkles,
   User,
@@ -215,10 +216,11 @@ function MessageBubble({
 
 // ── Page TradeCoach ─────────────────────────────────────────────────────────
 
-export function CoachPage({ lessonId }: { lessonId: string | null }) {
+export function CoachPage({ lessonId, draft = null }: { lessonId: string | null; draft?: string | null }) {
   const { data, actions } = useApp();
   const { showToast } = useUI();
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => draft ?? '');
+  const [sharedDraft, setSharedDraft] = useState(Boolean(draft));
   const [confirmClear, setConfirmClear] = useState(false);
   const [glossaryTerm, setGlossaryTerm] = useState<GlossaryTerm | null>(null);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -251,6 +253,28 @@ export function CoachPage({ lessonId }: { lessonId: string | null }) {
     inputRef.current?.focus();
   }, [activeLessonId]);
 
+  // Contenu partagé depuis une autre application : amène l'utilisateur au brouillon prérempli.
+  useEffect(() => {
+    if (!draft) return;
+    // Retire le brouillon de l'URL : un rechargement ne réimporte pas un contenu déjà affiché.
+    try {
+      const cleanHash = coachRoute(lessonId ?? undefined);
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#${cleanHash}`);
+    } catch {
+      // URL inchangée : le brouillon reste simplement prérempli.
+    }
+    const timer = window.setTimeout(() => {
+      const field = inputRef.current;
+      if (!field) return;
+      field.focus();
+      field.scrollIntoView({ block: 'center', behavior: 'auto' });
+      field.style.height = 'auto';
+      field.style.height = `${Math.min(140, field.scrollHeight)}px`;
+    }, 180);
+    showToast('Contenu partagé importé dans TradeCoach. Ajoutez votre question puis envoyez.', 'info');
+    return () => window.clearTimeout(timer);
+  }, [draft, lessonId, showToast]);
+
   const sendQuestion = (raw: string) => {
     const question = raw.trim();
     if (!question) return;
@@ -272,6 +296,7 @@ export function CoachPage({ lessonId }: { lessonId: string | null }) {
       entryId: answer.entryId,
     });
     setInput('');
+    setSharedDraft(false);
     if (inputRef.current) inputRef.current.style.height = 'auto';
   };
 
@@ -391,6 +416,26 @@ export function CoachPage({ lessonId }: { lessonId: string | null }) {
               </button>
             ))}
           </div>
+        </div>
+      ) : null}
+
+      {/* Contenu reçu par le partage Android */}
+      {sharedDraft ? (
+        <div className="coach-shared">
+          <span className="coach-shared__icon" aria-hidden><Share2 size={17} /></span>
+          <div className="coach-shared__text">
+            <strong>Contenu partagé importé</strong>
+            <span className="muted small">Ajoutez votre question ou envoyez le texte tel quel. Rien n’est transmis à l’extérieur.</span>
+          </div>
+          <IconButton
+            label="Retirer le contenu partagé"
+            icon={X}
+            onClick={() => {
+              setInput('');
+              setSharedDraft(false);
+              if (inputRef.current) inputRef.current.style.height = 'auto';
+            }}
+          />
         </div>
       ) : null}
 

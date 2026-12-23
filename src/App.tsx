@@ -31,6 +31,7 @@ import { stepTab } from './services/gestures';
 import { syncAppBadge } from './services/device';
 import { PwaManager } from './components/PwaManager';
 import { PullRefreshIndicator } from './components/PullRefreshIndicator';
+import { OfflineBar } from './components/OfflineBar';
 import { OnboardingPage } from './pages/Onboarding';
 import { HomePage } from './pages/Home';
 import { MarketsPage } from './pages/Markets';
@@ -414,7 +415,7 @@ function AppShell() {
       case 'lesson':
         return <LessonDetailPage key={route.id} lessonId={route.id} />;
       case 'coach':
-        return <CoachPage key={route.lessonId ?? 'all'} lessonId={route.lessonId} />;
+        return <CoachPage key={route.lessonId ?? 'all'} lessonId={route.lessonId} draft={route.draft} />;
       case 'settings':
         return <SettingsPage section={route.section} />;
       case 'not-found':
@@ -576,6 +577,8 @@ function AppShell() {
             </button>
           </div>
         </header>
+
+        <OfflineBar />
 
         <main id="main" className="app-main" ref={mainRef}>
           {/* Pages d'onglets conservées montées pour préserver leur état */}

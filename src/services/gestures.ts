@@ -58,3 +58,26 @@ export function stepTab(currentIndex: number, direction: SwipeDirection | null, 
   const next = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
   return next >= 0 && next < tabCount ? next : null;
 }
+
+export interface SheetDismissSample {
+  offsetY: number;
+  velocityY: number;
+  distanceThreshold?: number;
+  velocityThreshold?: number;
+  minFlickDistance?: number;
+}
+
+/**
+ * Fermeture d'une feuille glissée vers le bas : assez loin, ou geste vif vers le bas.
+ * velocityY est exprimé en pixels par seconde (valeur Framer Motion).
+ */
+export function shouldDismissSheet(sample: SheetDismissSample): boolean {
+  const distanceThreshold = sample.distanceThreshold ?? 92;
+  const velocityThreshold = sample.velocityThreshold ?? 650;
+  const minFlickDistance = sample.minFlickDistance ?? 24;
+  const { offsetY, velocityY } = sample;
+  if (!Number.isFinite(offsetY) || !Number.isFinite(velocityY)) return false;
+  if (offsetY <= 0) return false;
+  if (offsetY >= distanceThreshold) return true;
+  return offsetY >= minFlickDistance && velocityY >= velocityThreshold;
+}

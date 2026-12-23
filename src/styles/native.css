@@ -313,6 +313,83 @@ html[data-display-mode='standalone'] .nav-rail {
   line-height: 1;
 }
 
+/* ── Bandeau hors ligne global ─────────────────────────────── */
+
+.offline-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-shrink: 0;
+  margin: 0 0 10px;
+  padding: 9px 14px;
+  border-radius: 18px;
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  border: 1px solid color-mix(in srgb, var(--md-tertiary) 26%, transparent);
+  font-size: 12.5px;
+  line-height: 1.45;
+  animation: tl-banner-in 260ms var(--ease-spring);
+}
+
+.offline-bar svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* ── Feuilles glissables vers le bas ───────────────────────── */
+
+.overlay__grab {
+  flex: none;
+}
+
+.overlay__panel--sheet .overlay__grab {
+  touch-action: none;
+  cursor: grab;
+  padding-bottom: 6px;
+}
+
+.overlay__panel--sheet .overlay__grab:active {
+  cursor: grabbing;
+}
+
+.overlay__panel--sheet .overlay__header {
+  touch-action: none;
+}
+
+/* ── TradeCoach : contenu partagé importé ──────────────────── */
+
+.coach-shared {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--md-primary-container) 74%, var(--md-surface));
+  border: 1px solid color-mix(in srgb, var(--md-primary) 24%, transparent);
+}
+
+.coach-shared__icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.coach-shared__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 /* ── Paramètres › Application : outils ─────────────────────── */
 
 .settings-app-tools {
@@ -349,7 +426,8 @@ html[data-display-mode='standalone'] .nav-rail {
 }
 
 html[data-motion='reduced'] .install-banner,
-html[data-motion='reduced'] .update-banner {
+html[data-motion='reduced'] .update-banner,
+html[data-motion='reduced'] .offline-bar {
   animation: none !important;
 }
 
