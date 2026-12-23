@@ -223,7 +223,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const loaded = await loadLocalState();
       const nowIso = new Date().toISOString();
-      const nextData = loaded.data ?? createDefaultData(nowIso);
+      let nextData = loaded.data ?? createDefaultData(nowIso);
+      // Migration douce : l'ancien accent par défaut (bleu-gris) devient le violet Material You.
+      if (nextData.settings.accentColor.toUpperCase() === '#586A82') {
+        nextData = { ...nextData, settings: { ...nextData.settings, accentColor: DEFAULT_ACCENT } };
+      }
       dataRef.current = nextData;
       setData(nextData);
       syncRef.current = loaded.sync;
@@ -779,8 +783,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!remote) return await finishPush();
 
         const remoteUpdated = remote.updatedAt;
+        // Les dates distantes (Postgres, « +00:00 », microsecondes) et locales (ISO, millisecondes)
+        // sont comparées en millisecondes pour éviter de faux conflits de synchronisation.
+        const toMs = (value: string | null | undefined): number => {
+          if (!value) return Number.NaN;
+          const parsed = Date.parse(value);
+          return Number.isFinite(parsed) ? parsed : Number.NaN;
+        };
+        const sameInstant = (a: string, b: string): boolean => {
+          const aMs = toMs(a);
+          const bMs = toMs(b);
+          if (!Number.isFinite(aMs) || !Number.isFinite(bMs)) return a === b;
+          return Math.abs(aMs - bMs) < 2;
+        };
+        const isLater = (a: string, b: string): boolean => {
+          const aMs = toMs(a);
+          const bMs = toMs(b);
+          if (!Number.isFinite(aMs) || !Number.isFinite(bMs)) return a > b;
+          return aMs > bMs;
+        };
 
-        if (remoteUpdated === localUpdated) {
+        if (sameInstant(remoteUpdated, localUpdated)) {
           commitSync({
             ...syncRef.current,
             lastSyncAt: nowIso,
@@ -795,8 +818,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           };
         }
 
-        const localChanged = lastSyncAt === null ? true : localUpdated > lastSyncAt;
-        const remoteChanged = lastSyncAt === null ? true : remoteUpdated > lastSyncAt;
+        const localChanged = lastSyncAt === null ? true : isLater(localUpdated, lastSyncAt);
+        const remoteChanged = lastSyncAt === null ? true : isLater(remoteUpdated, lastSyncAt);
 
         if (localChanged && !remoteChanged) return await finishPush();
         if (!localChanged && remoteChanged) return await pullAndApply(remoteUpdated, false);

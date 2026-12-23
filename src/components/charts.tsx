@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   Area,
   AreaChart,
@@ -32,6 +33,8 @@ export function Sparkline({
   if (!values || values.length < 2) {
     return <span className="sparkline sparkline--empty" style={{ width, height }} aria-hidden />;
   }
+  const reduced =
+    typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
@@ -59,9 +62,34 @@ export function Sparkline({
           <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={area} fill={`url(#${gradientId})`} />
-      <path d={line} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={points[points.length - 1][0]} cy={points[points.length - 1][1]} r="2.4" fill="currentColor" />
+      <motion.path
+        d={area}
+        fill={`url(#${gradientId})`}
+        initial={reduced ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.6, ease: 'easeOut' }}
+      />
+      <motion.path
+        key={`spark-${values.length}-${values[values.length - 1]}`}
+        d={line}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        initial={reduced ? false : { pathLength: 0, opacity: 0.4 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ duration: 0.85, ease: [0.2, 0, 0, 1] }}
+      />
+      <motion.circle
+        cx={points[points.length - 1][0]}
+        cy={points[points.length - 1][1]}
+        r="2.5"
+        fill="currentColor"
+        initial={reduced ? false : { scale: 0 }}
+        animate={{ scale: 1 }}
+        transition={{ delay: reduced ? 0 : 0.55, type: 'spring', stiffness: 500, damping: 16 }}
+      />
     </svg>
   );
 }
@@ -143,6 +171,9 @@ export function PriceChart({ asset }: { asset: Asset }) {
   const last = data[data.length - 1]?.close ?? null;
   const changePct = first && last ? ((last - first) / first) * 100 : null;
   const stroke = (changePct ?? 0) >= 0 ? 'var(--positive)' : 'var(--negative)';
+  const reduced =
+    typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
+  const chartKey = `${asset.id}-${range}-${history?.collectedAt ?? 'none'}`;
 
   return (
     <div className="price-chart">
@@ -179,7 +210,15 @@ export function PriceChart({ asset }: { asset: Asset }) {
         />
       ) : (
         <>
-          <div className="price-chart__canvas" role="img" aria-label={`Graphique historique de ${asset.name} sur ${range}`}>
+          <motion.div
+            key={chartKey}
+            className="price-chart__canvas"
+            role="img"
+            aria-label={`Graphique historique de ${asset.name} sur ${range}`}
+            initial={reduced ? false : { opacity: 0, y: 10, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.42, ease: [0.2, 0, 0, 1] }}
+          >
             <ResponsiveContainer width="100%" height={250}>
               <AreaChart data={data} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
                 <defs>
@@ -232,15 +271,17 @@ export function PriceChart({ asset }: { asset: Asset }) {
                   type="monotone"
                   dataKey="close"
                   stroke={stroke}
-                  strokeWidth={2.4}
+                  strokeWidth={2.6}
                   fill="url(#priceFill)"
-                  activeDot={{ r: 4, strokeWidth: 0 }}
-                  isAnimationActive
-                  animationDuration={500}
+                  activeDot={{ r: 5, strokeWidth: 0 }}
+                  dot={false}
+                  isAnimationActive={!reduced}
+                  animationDuration={850}
+                  animationEasing="ease-out"
                 />
               </AreaChart>
             </ResponsiveContainer>
-          </div>
+          </motion.div>
           {history ? (
             <p className="price-chart__source">
               Source : {history.source} · {history.isDemo ? 'DONNÉES SIMULÉES' : 'Données de marché'} · collecté le {formatDateMedium(history.collectedAt)} à{' '}
@@ -293,18 +334,32 @@ export function PortfolioChart({
   now: number;
 }) {
   const filtered = useMemo(() => filterSnapshots(snapshots, range, now), [snapshots, range, now]);
-  const data = useMemo(
-    () => filtered.map((snapshot) => ({ time: Date.parse(snapshot.timestamp), value: Number(snapshot.totalValue) })),
-    [filtered],
-  );
-  const lastSnapshot = data[data.length - 1] ?? null;
-  const baseValue = Number(snapshots[0]?.totalValue ?? 0);
   const current = Number(currentValue);
+  // Horodatage arrondi à la minute : évite de redessiner la courbe à chaque tick d'horloge de 10 s.
+  const nowMinute = Math.floor(now / 60_000) * 60_000;
+  // La courbe se termine toujours sur la valeur actuelle du portefeuille, y compris après une vente totale.
+  const data = useMemo(() => {
+    const points = filtered.map((snapshot) => ({ time: Date.parse(snapshot.timestamp), value: Number(snapshot.totalValue) }));
+    if (Number.isFinite(current) && current >= 0) {
+      const lastPoint = points[points.length - 1];
+      const currentTime = lastPoint ? Math.max(nowMinute, lastPoint.time + 1) : nowMinute;
+      if (!lastPoint || lastPoint.value !== current) {
+        points.push({ time: currentTime, value: current });
+      }
+    }
+    return points;
+  }, [filtered, current, nowMinute]);
+  const lastSnapshot = filtered[filtered.length - 1] ?? null;
+  const baseValue = Number(snapshots[0]?.totalValue ?? 0);
   const startValue = data[0]?.value ?? baseValue;
-  const performance = startValue > 0 ? ((current - startValue) / startValue) * 100 : null;
-  const axisValues = [...data.map((item) => item.value), current];
+  // Sans aucun relevé sur la période, aucune performance n'est affichée (pas de « 0 % » trompeur).
+  const performance = filtered.length > 0 && startValue > 0 ? ((current - startValue) / startValue) * 100 : null;
+  const axisValues = data.map((item) => item.value);
   const axisSpan = Math.max(...axisValues) - Math.min(...axisValues);
   const axisDecimals = axisSpan < 10 ? 2 : axisSpan < 200 ? 1 : 0;
+  const reduced =
+    typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
+  const hasLivePoint = data.length > filtered.length;
 
   return (
     <div className="portfolio-chart">
@@ -350,7 +405,7 @@ export function PortfolioChart({
         <>
           <div className="portfolio-chart__canvas" role="img" aria-label="Évolution de la valeur du portefeuille">
             <ResponsiveContainer width="100%" height={240}>
-              <AreaChart data={data} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
+              <AreaChart key={`${range}-${data.length}`} data={data} margin={{ top: 10, right: 6, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="portfolioFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="var(--md-primary)" stopOpacity={0.3} />
@@ -406,15 +461,18 @@ export function PortfolioChart({
                   stroke="var(--md-primary)"
                   strokeWidth={2.4}
                   fill="url(#portfolioFill)"
-                  activeDot={{ r: 4, strokeWidth: 0 }}
-                  animationDuration={500}
+                  activeDot={{ r: 5, strokeWidth: 0 }}
+                  dot={false}
+                  isAnimationActive={!reduced}
+                  animationDuration={850}
+                  animationEasing="ease-out"
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
           <p className="portfolio-chart__note">
-            {lastSnapshot && Date.parse(new Date(lastSnapshot.time).toISOString()) > 0
-              ? `Dernier relevé : ${formatDateMedium(lastSnapshot.time)} à ${formatTime(lastSnapshot.time)}. Les relevés sont automatiques ; les performances passées ne préjugent pas des résultats futurs.`
+            {lastSnapshot
+              ? `${hasLivePoint ? 'Valeur actuelle : ' : 'Dernier relevé : '}${formatDateMedium(hasLivePoint ? now : Date.parse(lastSnapshot.timestamp))} à ${formatTime(hasLivePoint ? now : Date.parse(lastSnapshot.timestamp))}. Les relevés sont automatiques ; les performances passées ne préjugent pas des résultats futurs.`
               : 'Les performances passées ne préjugent pas des résultats futurs.'}
           </p>
         </>

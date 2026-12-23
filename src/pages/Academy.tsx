@@ -1,22 +1,24 @@
 import { useMemo } from 'react';
+import { motion } from 'motion/react';
 import {
   Activity,
-  ArrowRight,
   BookOpen,
-  CheckCircle2,
-  Circle,
+  Check,
   Compass,
-  GraduationCap,
+  Flame,
   Lock,
   MessageCircle,
+  Play,
   Scale,
   ShieldCheck,
   Sparkles,
   Sprout,
+  Target,
   Trophy,
+  Zap,
 } from 'lucide-react';
-import type { BadgeDefinition } from '../types';
-import { COURSE_BADGES, COURSE_MODULES, LESSONS, getModuleLessons, TOTAL_LESSONS } from '../data/course';
+import type { BadgeDefinition, Lesson } from '../types';
+import { COURSE_BADGES, COURSE_MODULES, LESSONS, getModuleLessons } from '../data/course';
 import { useApp } from '../state/AppContext';
 import {
   computeBadges,
@@ -26,7 +28,8 @@ import {
   getOverallProgress,
 } from '../domain/academy';
 import { navigate, lessonRoute, coachRoute } from '../router';
-import { Button, Card, Progress, cx } from '../components/ui';
+import { Progress, cx } from '../components/ui';
+import { DuoMascot } from '../components/DuoMascot';
 
 const BADGE_ICONS: Record<BadgeDefinition['icon'], typeof Sprout> = {
   seedling: Sprout,
@@ -37,29 +40,87 @@ const BADGE_ICONS: Record<BadgeDefinition['icon'], typeof Sprout> = {
   trophy: Trophy,
 };
 
-function Ring({ value }: { value: number }) {
-  const radius = 42;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference * (1 - Math.max(0, Math.min(100, value)) / 100);
+// Positions horizontales (en %) des nœuds pour un parcours en zigzag.
+const NODE_X = [50, 74, 50, 26, 50];
+const ROW_HEIGHT = 136;
+const PATH_TOP = 52;
+const FIRST_Y = 52;
+
+function buildPath(points: { x: number; y: number }[]): string {
+  if (points.length === 0) return '';
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i += 1) {
+    const previous = points[i - 1];
+    const current = points[i];
+    const midX = (previous.x + current.x) / 2;
+    d += ` C ${midX} ${previous.y}, ${midX} ${current.y}, ${current.x} ${current.y}`;
+  }
+  return d;
+}
+
+function LessonNode({
+  lesson,
+  index,
+  state,
+  score,
+  nextLessonId,
+}: {
+  lesson: Lesson;
+  index: number;
+  state: 'done' | 'current' | 'progress' | 'todo';
+  score: number | null | undefined;
+  nextLessonId: string | null;
+}) {
+  const x = NODE_X[index % NODE_X.length];
+  const y = FIRST_Y + index * ROW_HEIGHT;
+  const isCurrent = state === 'current' || state === 'progress';
+  const isDone = state === 'done';
+
   return (
-    <div className="academy-ring" role="img" aria-label={`Progression globale : ${value} %`}>
-      <svg viewBox="0 0 108 108" width="108" height="108" aria-hidden>
-        <circle cx="54" cy="54" r={radius} fill="none" stroke="var(--md-outline-variant)" strokeWidth="9" opacity="0.55" />
-        <circle
-          cx="54"
-          cy="54"
-          r={radius}
-          fill="none"
-          stroke="var(--md-primary)"
-          strokeWidth="9"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          transform="rotate(-90 54 54)"
-          className="academy-ring__value"
-        />
-      </svg>
-      <span className="academy-ring__label num">{value} %</span>
+    <div className="duo-node-slot" style={{ left: `${x}%`, top: `${PATH_TOP + y - 39}px` }}>
+      <motion.button
+        type="button"
+        className={cx('duo-node', `duo-node--${state}`)}
+        onClick={() => navigate(lessonRoute(lesson.id))}
+        aria-label={`${lesson.title}${isDone ? ' — terminée' : isCurrent ? ' — à faire' : ''}`}
+        aria-current={nextLessonId === lesson.id ? 'step' : undefined}
+        initial={{ opacity: 0, y: 18, scale: 0.82 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: true, amount: 0.25 }}
+        whileHover={{ y: -4 }}
+        whileTap={{ scale: 0.92, y: 5 }}
+        transition={{ type: 'spring', stiffness: 340, damping: 21, delay: Math.min(index * 0.05, 0.25) }}
+      >
+        {isCurrent ? (
+          <motion.span
+            className="duo-node__cta"
+            initial={{ opacity: 0, y: 6, scale: 0.9 }}
+            animate={{ opacity: 1, y: [0, -3, 0], scale: 1 }}
+            transition={{ y: { duration: 1.6, repeat: Infinity, ease: 'easeInOut' }, opacity: { duration: 0.3 }, scale: { duration: 0.3 } }}
+            aria-hidden
+          >
+            {state === 'current' ? 'COMMENCER' : 'REPRENDRE'}
+          </motion.span>
+        ) : null}
+        <span className="duo-node__circle" aria-hidden>
+          {isCurrent ? <span className="duo-node__halo" /> : null}
+          {isDone ? (
+            <Check size={34} strokeWidth={3.4} />
+          ) : isCurrent ? (
+            <Play size={28} fill="currentColor" strokeWidth={0} />
+          ) : (
+            <BookOpen size={26} strokeWidth={2.4} />
+          )}
+        </span>
+        <span className="duo-node__label">{lesson.title}</span>
+        {isDone && score !== null && score !== undefined ? (
+          <span className="duo-node__score">
+            <Zap size={11} aria-hidden fill="currentColor" /> {score} %
+          </span>
+        ) : (
+          <span className="duo-node__score duo-node__score--muted">{lesson.durationMinutes} min</span>
+        )}
+      </motion.button>
     </div>
   );
 }
@@ -74,176 +135,219 @@ export function AcademyPage() {
   const earnedCount = badges.filter((badge) => badge.earned).length;
   const level = data.settings.level;
 
-  return (
-    <div className="page academy-page">
-      <header className="page-heading">
-        <div>
-          <p className="eyebrow">Formation</p>
-          <h1 className="page-heading__title">Academy</h1>
-          <p className="page-heading__sub">25 leçons progressives pour comprendre les marchés, les graphiques et la gestion du risque — à votre rythme.</p>
-        </div>
-        <div className="page-heading__actions">
-          <Button variant="tonal" icon={MessageCircle} onClick={() => navigate(coachRoute())}>
-            Ouvrir TradeCoach
-          </Button>
-        </div>
-      </header>
+  const startLesson = () => {
+    if (nextLesson) navigate(lessonRoute(nextLesson.id));
+    else navigate(lessonRoute(LESSONS[0].id));
+  };
 
-      {/* Progression globale */}
-      <Card variant="tonal" className="academy-hero">
-        <div className="academy-hero__main">
-          <div>
-            <p className="eyebrow">Parcours débutant</p>
-            <h2 className="academy-hero__title">Niveau {overall.levelLabel}</h2>
-            <p className="academy-hero__sub">
+  return (
+    <div className="page academy-page duo-academy">
+      {/* En-tête ludique */}
+      <section className="duo-hero" aria-labelledby="academy-title">
+        <div className="duo-hero__top">
+          <div className="duo-hero__bubble">
+            <p className="eyebrow">Academy · Niveau {overall.levelLabel}</p>
+            <h1 className="duo-hero__title" id="academy-title">
               {overall.completed === 0
-                ? 'Commencez par le module 1 pour découvrir les grandes classes d’actifs. Chaque leçon se termine par un quiz.'
-                : overall.completed >= TOTAL_LESSONS
-                  ? 'Vous avez terminé les 25 leçons. Relisez une notion ou posez vos questions à TradeCoach.'
-                  : `Encore ${TOTAL_LESSONS - overall.completed} leçon${TOTAL_LESSONS - overall.completed > 1 ? 's' : ''} pour terminer le parcours. Prenez votre temps : la régularité compte plus que la vitesse.`}
+                ? 'Apprends le trading en t’amusant'
+                : overall.completed >= overall.total
+                  ? 'Parcours terminé, bravo !'
+                  : 'Garde ton élan, chaque leçon compte'}
+            </h1>
+            <p className="duo-hero__sub">
+              {overall.completed === 0
+                ? 'Des leçons courtes, des questions concrètes et une correction immédiate. Aucune histoire, que du trading.'
+                : nextLesson
+                  ? `Prochaine étape : ${nextLesson.title}. Une leçon de ${nextLesson.durationMinutes} min et son quiz pour ancrer les réflexes.`
+                  : 'Tu as terminé les 25 leçons. Révise une leçon ou interroge TradeCoach sur un point précis.'}
             </p>
-            <div className="academy-hero__stats">
-              <span className="meta-pill"><BookOpen size={14} aria-hidden /> {overall.completed} / {overall.total} leçons</span>
-              <span className="meta-pill"><Sparkles size={14} aria-hidden /> {earnedCount} / {COURSE_BADGES.length} badges</span>
-              {streak > 0 ? <span className="meta-pill"><GraduationCap size={14} aria-hidden /> Série : {streak} jour{streak > 1 ? 's' : ''}</span> : null}
-              {overall.averageScore !== null ? <span className="meta-pill num">Score moyen : {overall.averageScore} %</span> : null}
-            </div>
-            {nextLesson ? (
-              <Button variant="filled" icon={BookOpen} trailingIcon={ArrowRight} onClick={() => navigate(lessonRoute(nextLesson.id))}>
-                {overall.completed === 0 ? 'Commencer la première leçon' : 'Continuer le parcours'}
-              </Button>
-            ) : (
-              <Button variant="filled" icon={BookOpen} onClick={() => navigate('/academy/lesson/m5-l4')}>
-                Revoir la dernière leçon
-              </Button>
-            )}
           </div>
-          <div className="academy-hero__ring">
-            <Ring value={overall.pct} />
-            <p className="muted small">Progression globale</p>
+          <DuoMascot size={136} mood={overall.completed > 0 && overall.completed < overall.total ? 'cheer' : 'happy'} className="duo-hero__mascot" />
+        </div>
+
+        <div className="duo-stats">
+          <div className="duo-stat duo-stat--flame">
+            <span className="duo-stat__icon" aria-hidden><Flame size={20} fill="currentColor" /></span>
+            <strong className="num">{streak}</strong>
+            <span>jour{streak > 1 ? 's' : ''} de série</span>
+          </div>
+          <div className="duo-stat duo-stat--bolt">
+            <span className="duo-stat__icon" aria-hidden><Zap size={20} fill="currentColor" /></span>
+            <strong className="num">{overall.completed}</strong>
+            <span>leçon{overall.completed > 1 ? 's' : ''} terminée{overall.completed > 1 ? 's' : ''}</span>
+          </div>
+          <div className="duo-stat duo-stat--trophy">
+            <span className="duo-stat__icon" aria-hidden><Trophy size={20} /></span>
+            <strong className="num">{earnedCount}</strong>
+            <span>badge{earnedCount > 1 ? 's' : ''} gagné{earnedCount > 1 ? 's' : ''}</span>
+          </div>
+          <div className="duo-stat duo-stat--target">
+            <span className="duo-stat__icon" aria-hidden><Target size={20} /></span>
+            <strong className="num">{overall.averageScore !== null ? `${overall.averageScore} %` : '—'}</strong>
+            <span>score moyen</span>
           </div>
         </div>
-        <Progress value={overall.pct} label="Progression globale de la formation" />
-        {nextLesson ? (
-          <p className="academy-hero__next">
-            <strong>Prochaine leçon :</strong> {nextLesson.title} <span className="muted">· {nextLesson.durationMinutes} min</span>
-          </p>
-        ) : null}
-      </Card>
+
+        <div className="duo-overall">
+          <div className="row between small">
+            <span>Progression du parcours</span>
+            <strong className="num">{overall.pct} %</strong>
+          </div>
+          <Progress value={overall.pct} label="Progression globale de la formation" />
+        </div>
+
+        <div className="duo-hero__cta">
+          <motion.button
+            type="button"
+            className="duo-cta"
+            onClick={startLesson}
+            whileHover={{ y: -2 }}
+            whileTap={{ y: 4, scale: 0.985 }}
+            transition={{ type: 'spring', stiffness: 480, damping: 24 }}
+          >
+            <Play size={20} fill="currentColor" aria-hidden />
+            {overall.completed === 0
+              ? 'Commencer la première leçon'
+              : nextLesson
+                ? 'Continuer mon parcours'
+                : 'Réviser une leçon'}
+          </motion.button>
+          <button type="button" className="duo-hero__coach" onClick={() => navigate(coachRoute())}>
+            <Sparkles size={16} aria-hidden /> Demander à TradeCoach
+          </button>
+        </div>
+      </section>
+
+      {/* Parcours en zigzag */}
+      <section className="duo-units" aria-label="Parcours de leçons">
+        {COURSE_MODULES.map((module, moduleIndex) => {
+          const lessons = getModuleLessons(module.id);
+          const moduleProgress = getModuleProgress(module.id, progress);
+          const done = moduleProgress.completed === moduleProgress.total && moduleProgress.total > 0;
+          const height = PATH_TOP + lessons.length * ROW_HEIGHT + 28;
+          const points = lessons.map((_, i) => ({ x: NODE_X[i % NODE_X.length], y: FIRST_Y + i * ROW_HEIGHT }));
+          const pathD = buildPath(points);
+
+          return (
+            <section key={module.id} className={cx('duo-unit', `duo-unit--${(moduleIndex % 5) + 1}`, done && 'is-complete')}>
+              <header className="duo-unit__header">
+                <div className="duo-unit__head-text">
+                  <span className="duo-unit__badge">Unité {module.order}</span>
+                  <h2 className="duo-unit__title">{module.title}</h2>
+                  <p className="duo-unit__desc">{module.description}</p>
+                </div>
+                <div className="duo-unit__meta">
+                  {done ? (
+                    <span className="duo-unit__done"><Check size={14} strokeWidth={3} aria-hidden /> Terminé</span>
+                  ) : (
+                    <span className="duo-unit__count num">{moduleProgress.completed}/{moduleProgress.total}</span>
+                  )}
+                </div>
+              </header>
+
+              <div className="duo-unit__body">
+                <div className="duo-path" style={{ height }}>
+                  <svg
+                    className="duo-path__svg"
+                    viewBox={`0 0 100 ${height}`}
+                    preserveAspectRatio="none"
+                    aria-hidden
+                  >
+                    <path
+                      d={pathD}
+                      fill="none"
+                      stroke="var(--md-outline-variant)"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeDasharray="0.1 11"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  {lessons.map((lesson, index) => {
+                    const record = progress[lesson.id];
+                    const completed = Boolean(record?.completed);
+                    const inProgress = Boolean(record && !record.completed);
+                    const isNext = nextLesson?.id === lesson.id;
+                    const state: 'done' | 'current' | 'progress' | 'todo' = completed
+                      ? 'done'
+                      : isNext
+                        ? 'current'
+                        : inProgress
+                          ? 'progress'
+                          : 'todo';
+                    return (
+                      <LessonNode
+                        key={lesson.id}
+                        lesson={lesson}
+                        index={index}
+                        state={state}
+                        score={record?.score}
+                        nextLessonId={nextLesson?.id ?? null}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          );
+        })}
+      </section>
 
       {/* TradeCoach */}
-      <Card variant="filled" className="academy-coach">
-        <div className="academy-coach__icon" aria-hidden><Sparkles size={26} /></div>
-        <div className="academy-coach__text">
+      <section className="duo-coach">
+        <div className="duo-coach__icon" aria-hidden>
+          <Sparkles size={26} />
+        </div>
+        <div className="duo-coach__text">
           <p className="eyebrow">Assistant pédagogique local</p>
-          <h2 className="card-title">Une question ? TradeCoach y répond</h2>
-          <p className="muted">
-            Explications étape par étape, adaptées à votre niveau ({level === 'beginner' ? 'débutant' : level === 'intermediate' ? 'intermédiaire' : 'avancé'}), analyse de vos opérations simulées à partir du journal local. Sans IA payante, sans signal d’achat ou de vente.
+          <h2 className="card-title">Un doute sur une notion ? TradeCoach explique étape par étape</h2>
+          <p className="muted small">
+            Adapté à ton niveau ({level === 'beginner' ? 'débutant' : level === 'intermediate' ? 'intermédiaire' : 'avancé'}), à partir de tes opérations simulées.
+            Sans IA payante, sans signal d’achat ou de vente.
           </p>
         </div>
-        <Button variant="filled" icon={MessageCircle} onClick={() => navigate(coachRoute())}>
-          Poser une question
-        </Button>
-      </Card>
+        <button type="button" className="duo-secondary" onClick={() => navigate(coachRoute())}>
+          <MessageCircle size={17} aria-hidden /> Poser une question
+        </button>
+      </section>
 
       {/* Badges */}
       <section aria-labelledby="badges-title">
         <div className="section-head">
           <div>
-            <p className="eyebrow">Récompenses pédagogiques</p>
-            <h2 className="section-title" id="badges-title">Badges</h2>
+            <p className="eyebrow">Récompenses</p>
+            <h2 className="section-title" id="badges-title">Tes badges</h2>
           </div>
-          <span className="muted small">Les badges récompensent uniquement la progression dans les leçons.</span>
+          <span className="muted small">{earnedCount} / {COURSE_BADGES.length} obtenus</span>
         </div>
-        <ul className="badge-grid">
-          {badges.map(({ definition, earned }) => {
+        <ul className="duo-badges">
+          {badges.map(({ definition, earned }, index) => {
             const Icon = BADGE_ICONS[definition.icon] ?? Trophy;
             return (
-              <li key={definition.id} className={cx('badge-card', earned && 'is-earned')}>
-                <span className="badge-card__icon" aria-hidden>{earned ? <Icon size={22} /> : <Lock size={18} />}</span>
+              <motion.li
+                key={definition.id}
+                className={cx('duo-badge', earned && 'is-earned')}
+                initial={{ opacity: 0, y: 14, scale: 0.94 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 22, delay: index * 0.04 }}
+              >
+                <span className="duo-badge__icon" aria-hidden>
+                  {earned ? <Icon size={24} /> : <Lock size={18} />}
+                </span>
                 <div>
-                  <strong className="badge-card__title">{definition.title}</strong>
+                  <strong className="duo-badge__title">{definition.title}</strong>
                   <p className="muted small">{definition.description}</p>
                 </div>
-                <span className={cx('badge-card__state', earned && 'is-earned')}>{earned ? 'Obtenu' : 'À débloquer'}</span>
-              </li>
+                <span className={cx('duo-badge__state', earned && 'is-earned')}>{earned ? 'Obtenu' : 'À débloquer'}</span>
+              </motion.li>
             );
           })}
         </ul>
       </section>
 
-      {/* Modules */}
-      <section aria-labelledby="modules-title">
-        <div className="section-head">
-          <div>
-            <p className="eyebrow">Parcours</p>
-            <h2 className="section-title" id="modules-title">Les 5 modules</h2>
-          </div>
-        </div>
-        <div className="module-list">
-          {COURSE_MODULES.map((module) => {
-            const moduleLessons = getModuleLessons(module.id);
-            const moduleProgress = getModuleProgress(module.id, progress);
-            const done = moduleProgress.completed === moduleProgress.total && moduleProgress.total > 0;
-            return (
-              <Card key={module.id} variant="filled" className={cx('module-card', done && 'is-complete')}>
-                <div className="module-card__head">
-                  <div className="module-card__title-row">
-                    <span className="module-card__number" aria-hidden>{module.order}</span>
-                    <div>
-                      <p className="eyebrow">Module {module.order} · {moduleProgress.completed}/{moduleProgress.total} terminées</p>
-                      <h3 className="module-card__title">{module.title}</h3>
-                      <p className="muted small">{module.description}</p>
-                    </div>
-                  </div>
-                  <div className="module-card__progress">
-                    {done ? <span className="tag tag--simulable"><CheckCircle2 size={13} aria-hidden /> Module terminé</span> : <span className="muted small num">{moduleProgress.pct} %</span>}
-                    <Progress value={moduleProgress.pct} label={`Progression du module ${module.title}`} />
-                  </div>
-                </div>
-                <ol className="lesson-list">
-                  {moduleLessons.map((lesson) => {
-                    const record = progress[lesson.id];
-                    const completed = Boolean(record?.completed);
-                    const globalIndex = LESSONS.findIndex((item) => item.id === lesson.id) + 1;
-                    const inProgress = Boolean(record && !record.completed);
-                    return (
-                      <li key={lesson.id}>
-                        <button
-                          type="button"
-                          className={cx('lesson-row', completed && 'is-complete', inProgress && 'is-progress')}
-                          onClick={() => navigate(lessonRoute(lesson.id))}
-                        >
-                          <span className="lesson-row__mark" aria-hidden>
-                            {completed ? <CheckCircle2 size={22} /> : inProgress ? <span className="lesson-row__dot" /> : <Circle size={22} />}
-                          </span>
-                          <span className="lesson-row__num num" aria-hidden>{String(globalIndex).padStart(2, '0')}</span>
-                          <span className="lesson-row__text">
-                            <strong>{lesson.title}</strong>
-                            <span className="muted small">{lesson.shortDescription}</span>
-                          </span>
-                          <span className="lesson-row__meta">
-                            {completed && record?.score !== null && record?.score !== undefined ? (
-                              <span className="tag tag--simulable num">Score {record.score} %</span>
-                            ) : inProgress ? (
-                              <span className="tag tag--warning">En cours</span>
-                            ) : null}
-                            <span className="muted small">{lesson.durationMinutes} min</span>
-                          </span>
-                          <ArrowRight size={18} className="lesson-row__chevron" aria-hidden />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
-
       <p className="home-disclaimer">
-        Academy est un contenu pédagogique général. Aucune leçon ne constitue une recommandation d’investissement ni une garantie de résultat.
+        Academy est un contenu pédagogique général sur le trading. Aucune leçon ne constitue une recommandation d’investissement ni une garantie de résultat.
       </p>
     </div>
   );

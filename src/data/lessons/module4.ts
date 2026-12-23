@@ -551,14 +551,14 @@ export const MODULE_4_LESSONS: Lesson[] = [
       },
       {
         id: 'q3',
-        question: "Pourquoi TradeLab ne simule-t-il pas le levier dans sa première version ?",
+        question: "Pourquoi l'effet de levier est-il particulièrement dangereux pour un débutant ?",
         options: [
-          { id: 'a', label: 'Parce que ses mécanismes (marge, liquidation, financement) exigent une spécification exacte' },
-          { id: 'b', label: 'Parce que le levier n’existe pas dans la finance réelle' },
-          { id: 'c', label: 'Parce que les actions ne peuvent pas baisser' },
+          { id: 'a', label: 'Il amplifie les pertes et peut effacer toute la mise si la marge est mal maîtrisée' },
+          { id: 'b', label: 'Il garantit des gains plus élevés' },
+          { id: 'c', label: 'Il supprime le risque de variation des prix' },
         ],
         correctOptionId: 'a',
-        explanation: "Sans modèle exact de la marge et de la liquidation, une simulation de levier serait trompeuse.",
+        explanation: "Avec un levier, une variation défavorable même faible sur l'actif suffit à consommer la marge et à provoquer la liquidation de la position.",
       },
     ],
     summary: [

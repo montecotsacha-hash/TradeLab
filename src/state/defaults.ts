@@ -2,7 +2,7 @@ import type { AppData, Portfolio, SyncMeta, UserSettings } from '../types';
 import { DEFAULT_ACCENT } from '../theme/scheme';
 
 export const APP_NAME = 'TradeLab';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 export const BACKUP_SCHEMA_VERSION = 1;
 export const APP_REPO_URL = 'https://github.com/montecotsacha-hash/TradeLab';
 

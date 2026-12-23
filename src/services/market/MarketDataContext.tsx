@@ -207,11 +207,12 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
         if (cancelled || epoch !== epochRef.current) return;
         if (health.ok) {
           kind = 'live';
+          const providerId = health.health.provider ?? '';
           info = {
             kind: 'live',
-            label: 'API de marché',
-            detail: health.health.message ?? 'Cotations fournies par le proxy serveur configuré.',
-            source: 'Twelve Data',
+            label: providerId === 'direct' ? 'Crypto & Forex réels' : 'Cotations réelles',
+            detail: health.health.message ?? 'Cotations fournies par la source de marché configurée.',
+            source: health.health.source ?? (providerId === 'twelvedata' ? 'Twelve Data' : 'Yahoo Finance'),
             isDemo: false,
           };
         } else {

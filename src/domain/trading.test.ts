@@ -5,7 +5,7 @@ import { ASSET_MAP } from '../data/assets';
 import { getDemoQuotes } from '../services/market/demoProvider';
 import { createDefaultData } from '../state/defaults';
 import { findConversion, getRequiredFxPairIds, type ConversionResult } from './currency';
-import { applyTradeCommand, evaluateRiskTriggers, updatePositionLevels, type TradeCommand, type TradeExecutionContext } from './trading';
+import { applyTradeCommand, evaluateRiskTriggers, quoteMetaFromQuote, updatePositionLevels, type TradeCommand, type TradeExecutionContext } from './trading';
 import { valuePortfolio, filterSnapshots } from './valuation';
 import { computeJournalStats } from './stats';
 import { buildBackupFile, buildJournalCsv, validateBackupData, validateBackupFile } from '../services/exportImport';
@@ -178,6 +178,23 @@ describe('Simulateur — validation des opérations', () => {
     );
     expect(badRate.ok).toBe(false);
     if (!badRate.ok) expect(badRate.error.code).toBe('INVALID_CONVERSION');
+  });
+
+  it('accepte une cotation différée collectée récemment même si son heure de marché est ancienne (marché fermé)', () => {
+    const data = makeData('USD');
+    const closedMarketTime = new Date(NOW - 12 * 60 * 60 * 1000).toISOString();
+    const closedMarketQuote = quote('aapl', 100, {
+      quoteTime: closedMarketTime,
+      collectedAt: NOW_ISO,
+      freshnessBasis: 'collected',
+    });
+    const meta = quoteMetaFromQuote(closedMarketQuote);
+    const result = applyTradeCommand(
+      data,
+      { ...makeCommand({ assetId: 'aapl', side: 'buy', quantity: '1', price: '100' }), quote: meta },
+      ctx(),
+    );
+    expect(result.ok).toBe(true);
   });
 });
 

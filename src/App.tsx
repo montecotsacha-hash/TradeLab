@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -249,6 +249,36 @@ function AppShell() {
 
   const displayName = data.settings.name.trim() || 'Profil';
   const showDemoBadge = ready && providerInfo.isDemo;
+  const showLiveBadge = ready && !providerInfo.isDemo;
+
+  // Effet ripple Material You sur tous les boutons de l'application.
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (document.documentElement.dataset.motion === 'reduced') return;
+      const origin = event.target instanceof Element ? event.target : null;
+      const target = origin?.closest<HTMLElement>('button, [data-ripple]');
+      if (!target || (target instanceof HTMLButtonElement && target.disabled) || target.getAttribute('aria-disabled') === 'true') return;
+      // Les nœuds du parcours Academy ont déjà leur propre animation et un halo débordant.
+      if (target.classList.contains('duo-node')) return;
+      const rect = target.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const size = Math.max(rect.width, rect.height) * 2.2;
+      const ripple = document.createElement('span');
+      ripple.className = 'tl-ripple';
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
+      ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
+      target.classList.add('tl-ripple-host');
+      target.appendChild(ripple);
+      const cleanup = () => ripple.remove();
+      ripple.addEventListener('animationend', cleanup, { once: true });
+      window.setTimeout(cleanup, 800);
+    };
+    document.addEventListener('pointerdown', onPointerDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, []);
 
   const detailContent = (() => {
     switch (route.name) {
@@ -270,67 +300,140 @@ function AppShell() {
   })();
 
   return (
-    <div className="app-shell">
-      {/* Navigation latérale (tablette / ordinateur) */}
-      <aside className="nav-rail" aria-label="Navigation principale">
-        <button type="button" className="nav-rail__brand" onClick={() => navigate('/home')} aria-label="TradeLab — Accueil">
+    <div className={cx('app-shell', route.name === 'lesson' && 'app-shell--immersive')}>
+      {/* Navigation latérale flottante (tablette / ordinateur) */}
+      <motion.aside
+        className="nav-rail"
+        aria-label="Navigation principale"
+        initial={{ x: -90, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 240, damping: 26 }}
+      >
+        <motion.button
+          type="button"
+          className="nav-rail__brand"
+          onClick={() => navigate('/home')}
+          aria-label="TradeLab — Accueil"
+          whileTap={{ scale: 0.88, rotate: -8 }}
+        >
           <BrandMark size={42} />
-        </button>
+        </motion.button>
         <nav className="nav-rail__nav">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = highlightedTab === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
                 className={cx('nav-rail__item', active && 'is-active')}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => navigate(`/${item.id}`)}
+                whileTap={{ scale: 0.9 }}
               >
                 <span className="nav-rail__pill" aria-hidden>
-                  <Icon size={22} />
+                  {active ? (
+                    <motion.span
+                      layoutId="rail-active-pill"
+                      className="nav-indicator"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    />
+                  ) : null}
+                  <motion.span
+                    className="nav-rail__icon"
+                    animate={
+                      active
+                        ? { scale: 1.14, y: -1, rotate: [0, -12, 10, 0] }
+                        : { scale: 1, y: 0, rotate: 0 }
+                    }
+                    transition={{ type: 'spring', stiffness: 480, damping: 16 }}
+                  >
+                    <Icon size={22} strokeWidth={active ? 2.6 : 2} />
+                  </motion.span>
                 </span>
                 <span className="nav-rail__label">{item.label}</span>
-              </button>
+              </motion.button>
             );
           })}
         </nav>
         <div className="nav-rail__foot">
-          <button type="button" className={cx('nav-rail__item nav-rail__item--small', route.name === 'coach' && 'is-active')} onClick={() => navigate('/academy/coach')}>
-            <span className="nav-rail__pill" aria-hidden><Sparkles size={20} /></span>
+          <motion.button
+            type="button"
+            className={cx('nav-rail__item nav-rail__item--small', route.name === 'coach' && 'is-active')}
+            onClick={() => navigate('/academy/coach')}
+            whileTap={{ scale: 0.9 }}
+          >
+            <span className="nav-rail__pill" aria-hidden>
+              {route.name === 'coach' ? (
+                <motion.span layoutId="rail-active-pill" className="nav-indicator" transition={{ type: 'spring', stiffness: 460, damping: 34 }} />
+              ) : null}
+              <motion.span className="nav-rail__icon" animate={{ rotate: route.name === 'coach' ? [0, -14, 14, 0] : 0, scale: route.name === 'coach' ? 1.12 : 1 }}>
+                <Sparkles size={20} />
+              </motion.span>
+            </span>
             <span className="nav-rail__label">Coach</span>
-          </button>
-          <button type="button" className={cx('nav-rail__item nav-rail__item--small', route.name === 'settings' && 'is-active')} onClick={() => navigate('/settings')}>
-            <span className="nav-rail__pill" aria-hidden><Settings size={20} /></span>
+          </motion.button>
+          <motion.button
+            type="button"
+            className={cx('nav-rail__item nav-rail__item--small', route.name === 'settings' && 'is-active')}
+            onClick={() => navigate('/settings')}
+            whileTap={{ scale: 0.9 }}
+          >
+            <span className="nav-rail__pill" aria-hidden>
+              {route.name === 'settings' ? (
+                <motion.span layoutId="rail-active-pill" className="nav-indicator" transition={{ type: 'spring', stiffness: 460, damping: 34 }} />
+              ) : null}
+              <motion.span className="nav-rail__icon" animate={{ rotate: route.name === 'settings' ? 90 : 0, scale: route.name === 'settings' ? 1.12 : 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>
+                <Settings size={20} />
+              </motion.span>
+            </span>
             <span className="nav-rail__label">Réglages</span>
-          </button>
+          </motion.button>
         </div>
-      </aside>
+      </motion.aside>
 
       <div className="app-body">
         {/* Barre supérieure */}
         <header className="topbar">
           <div className="topbar__left">
-            {isDetail ? (
-              <>
-                <IconButton label="Retour" icon={ArrowLeft} onClick={() => navigate(backTarget(route))} />
-                <span className="topbar__title">{routeTitle(route)}</span>
-              </>
-            ) : (
-              <>
-                <span className="topbar__brand-mobile">
-                  <BrandWordmark compact />
-                </span>
-                <span className="topbar__title topbar__title--page">{routeTitle(route)}</span>
-              </>
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={`${isDetail ? 'detail' : 'page'}-${route.name}-${'id' in route ? route.id : ''}`}
+                className="topbar__left"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 8 }}
+                transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
+              >
+                {isDetail ? (
+                  <>
+                    <IconButton label="Retour" icon={ArrowLeft} onClick={() => navigate(backTarget(route))} />
+                    <span className="topbar__title">{routeTitle(route)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="topbar__brand-mobile">
+                      <BrandWordmark compact />
+                    </span>
+                    <span className="topbar__title topbar__title--page">{routeTitle(route)}</span>
+                  </>
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
           <div className="topbar__right">
             {showDemoBadge ? (
               <span className="topbar__demo" title={providerInfo.detail}>
                 <span className="topbar__demo-dot" aria-hidden />
                 DONNÉES SIMULÉES
+              </span>
+            ) : null}
+            {showLiveBadge ? (
+              <span className="topbar__live" title={providerInfo.detail}>
+                <span className="topbar__live-dot" aria-hidden />
+                <span className="topbar__live-text">
+                  {providerInfo.label === 'Crypto & Forex réels' ? 'CRYPTO · FOREX' : 'COTATIONS RÉELLES'}
+                </span>
               </span>
             ) : null}
             <SyncIndicator />
@@ -347,7 +450,7 @@ function AppShell() {
         <main id="main" className="app-main" ref={mainRef}>
           {/* Pages d'onglets conservées montées pour préserver leur état */}
           {visitedTabs.map((tab) => (
-            <div key={tab} className="tab-panel" hidden={activeTab !== tab}>
+            <div key={tab} className={cx('tab-panel', activeTab === tab && 'is-active')} hidden={activeTab !== tab}>
               {tab === 'home' ? <HomePage /> : null}
               {tab === 'markets' ? <MarketsPage /> : null}
               {tab === 'simulator' ? <SimulatorPage /> : null}
@@ -359,9 +462,9 @@ function AppShell() {
             <motion.div
               key={`detail-${route.name}-${'id' in route ? route.id : ''}-${'section' in route ? route.section ?? '' : ''}-${'lessonId' in route ? route.lessonId ?? '' : ''}`}
               className="detail-panel"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.26, ease: [0.2, 0, 0, 1] }}
+              initial={{ opacity: 0, y: 18, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.8 }}
             >
               {detailContent}
             </motion.div>
@@ -369,27 +472,58 @@ function AppShell() {
         </main>
       </div>
 
-      {/* Navigation inférieure (mobile) */}
-      <nav className="bottom-nav" aria-label="Navigation principale">
+      {/* Navigation inférieure flottante (mobile) */}
+      <motion.nav
+        className="bottom-nav"
+        aria-label="Navigation principale"
+        initial={{ y: 90, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 26, delay: 0.08 }}
+      >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = highlightedTab === item.id;
           return (
-            <button
+            <motion.button
               key={item.id}
               type="button"
               className={cx('bottom-nav__item', active && 'is-active')}
               aria-current={active ? 'page' : undefined}
               onClick={() => navigate(`/${item.id}`)}
+              whileTap={{ scale: 0.86 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 22 }}
             >
               <span className="bottom-nav__pill" aria-hidden>
-                <Icon size={21} />
+                {active ? (
+                  <motion.span
+                    layoutId="bottom-active-pill"
+                    className="nav-indicator"
+                    transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                  />
+                ) : null}
+                <motion.span
+                  className="bottom-nav__icon"
+                  animate={
+                    active
+                      ? { scale: [1, 1.28, 1.12], y: [0, -5, -2], rotate: [0, -12, 8, 0] }
+                      : { scale: 1, y: 0, rotate: 0 }
+                  }
+                  transition={{ duration: 0.5, ease: [0.2, 0, 0, 1] }}
+                >
+                  <Icon size={21} strokeWidth={active ? 2.6 : 2} />
+                </motion.span>
               </span>
-              <span className="bottom-nav__label">{item.label}</span>
-            </button>
+              <motion.span
+                className="bottom-nav__label"
+                animate={{ opacity: active ? 1 : 0.8, scale: active ? 1.04 : 1 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 24 }}
+              >
+                {item.label}
+              </motion.span>
+            </motion.button>
           );
         })}
-      </nav>
+      </motion.nav>
 
       {/* Éléments globaux */}
       <RiskMonitor />

@@ -283,14 +283,14 @@ export const MODULE_5_LESSONS: Lesson[] = [
       },
       {
         id: 'q5',
-        question: "Pourquoi TradeLab n'invente-t-il pas de cotation quand le fournisseur ne couvre pas un actif ?",
+        question: "Que faire face à une cotation manquante ou peu fiable pour un actif suivi ?",
         options: [
-          { id: 'a', label: 'Parce qu’une cotation inventée pourrait induire en erreur sur la réalité du marché' },
-          { id: 'b', label: 'Parce que les graphiques seraient plus jolis sans prix' },
-          { id: 'c', label: 'Parce que les actifs non couverts n’existent pas' },
+          { id: 'a', label: 'Estimer un prix approximatif sans le signaler' },
+          { id: 'b', label: 'Signaler l’incertitude et ne pas décider sur un prix non vérifié' },
+          { id: 'c', label: 'Remplacer le prix par son prix d’achat' },
         ],
-        correctOptionId: 'a',
-        explanation: "TradeLab distingue toujours une donnée réelle, différée, simulée ou indisponible. Aucun cours fictif n'est présenté comme réel.",
+        correctOptionId: 'b',
+        explanation: "Une cotation manquante ne doit jamais être inventée : on la signale, on suspend l'analyse et on évite de décider sur une base erronée.",
       },
     ],
     summary: [

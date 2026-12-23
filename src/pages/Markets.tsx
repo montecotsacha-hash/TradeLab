@@ -141,7 +141,7 @@ export function MarketsPage() {
           <p className="page-heading__sub">Suivez les cours, les variations et la fraîcheur des données de 5 classes d’actifs.</p>
         </div>
         <div className="page-heading__actions">
-          {providerInfo.isDemo ? <DataBadge kind="simulated" label="DONNÉES SIMULÉES" title={providerInfo.detail} /> : <DataBadge kind="delayed" label="Cotations API" title={providerInfo.detail} />}
+          {providerInfo.isDemo ? <DataBadge kind="simulated" label="DONNÉES SIMULÉES" title={providerInfo.detail} /> : <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />}
           <Button variant="tonal" icon={RefreshCw} loading={refreshing} onClick={() => void handleRefresh()}>
             Actualiser
           </Button>

@@ -1,18 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
-  Circle,
   Clock,
   GraduationCap,
   HelpCircle,
   Lightbulb,
-  MessageCircle,
   RotateCcw,
   Sparkles,
   Target,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { Lesson } from '../types';
@@ -24,278 +25,75 @@ import { formatNumberFr } from '../domain/format';
 import { getNextLessonAfter } from '../domain/academy';
 import { navigate, lessonRoute, coachRoute } from '../router';
 import { LessonIllustration } from '../components/LessonIllustration';
-import { Button, Callout, Card, Progress, TextField, cx } from '../components/ui';
+import { DuoMascot } from '../components/DuoMascot';
+import { Button, Card, cx } from '../components/ui';
 
 const PASS_THRESHOLD = 75;
 
-function ExerciseBlock({ lesson }: { lesson: Lesson }) {
-  const exercise = lesson.exercise;
-  const [value, setValue] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
-  const [result, setResult] = useState<'correct' | 'wrong' | null>(null);
-  const [inputError, setInputError] = useState<string | null>(null);
+type Step =
+  | { kind: 'intro' }
+  | { kind: 'section'; index: number }
+  | { kind: 'example' }
+  | { kind: 'exercise' }
+  | { kind: 'quiz'; index: number }
+  | { kind: 'summary' }
+  | { kind: 'done' };
 
-  const reset = () => {
-    setValue('');
-    setSelected(null);
-    setResult(null);
-    setInputError(null);
-  };
-
-  const checkNumeric = () => {
-    if (exercise.type !== 'numeric') return;
-    const parsed = parseDecimalInput(value);
-    if (!parsed || !parsed.isFinite()) {
-      setInputError('Saisissez un nombre valide (ex. : 150 ou 12,5).');
-      return;
-    }
-    setInputError(null);
-    const diff = Math.abs(Number(parsed) - exercise.answer);
-    setResult(diff <= exercise.tolerance ? 'correct' : 'wrong');
-  };
-
-  const checkChoice = () => {
-    if (exercise.type !== 'choice' || !selected) return;
-    const option = exercise.options.find((item) => item.id === selected);
-    setResult(option?.correct ? 'correct' : 'wrong');
-  };
-
-  const optionFeedback = exercise.type === 'choice' && result !== null && selected
-    ? exercise.options.find((item) => item.id === selected)
-    : null;
-
-  return (
-    <Card variant="outlined" className="exercise-card">
-      <div className="exercise-card__head">
-        <span className="exercise-card__icon" aria-hidden><Target size={20} /></span>
-        <div>
-          <p className="eyebrow">Mini-exercice</p>
-          <h2 className="card-title">À vous de jouer</h2>
-        </div>
-      </div>
-      <p className="exercise-card__prompt">{exercise.prompt}</p>
-
-      {exercise.type === 'numeric' ? (
-        <div className="exercise-card__numeric">
-          <TextField
-            label="Votre réponse"
-            value={value}
-            onValueChange={(next) => {
-              setValue(next);
-              setResult(null);
-              setInputError(null);
-            }}
-            inputMode="decimal"
-            placeholder="Votre calcul…"
-            suffix={<span className="field__unit">{exercise.unit}</span>}
-            error={inputError}
-            disabled={result === 'correct'}
-          />
-          {result === null ? (
-            <Button variant="filled" onClick={checkNumeric} disabled={value.trim() === ''}>
-              Vérifier ma réponse
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <div className="choice-list" role="group" aria-label="Réponses possibles">
-          {exercise.options.map((option, index) => {
-            const isSelected = selected === option.id;
-            const showCorrect = result !== null && option.correct;
-            const showWrong = result !== null && isSelected && !option.correct;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                className={cx('choice-option', isSelected && 'is-selected', showCorrect && 'is-correct', showWrong && 'is-wrong')}
-                disabled={result !== null}
-                aria-pressed={isSelected}
-                onClick={() => {
-                  setSelected(option.id);
-                  setResult(null);
-                }}
-              >
-                <span className="choice-option__letter" aria-hidden>{String.fromCharCode(65 + index)}</span>
-                <span>{option.label}</span>
-                {showCorrect ? <CheckCircle2 size={18} className="choice-option__mark" aria-hidden /> : showWrong ? <XCircle size={18} className="choice-option__mark" aria-hidden /> : null}
-              </button>
-            );
-          })}
-          {result === null ? (
-            <Button variant="filled" onClick={checkChoice} disabled={!selected}>
-              Valider ma réponse
-            </Button>
-          ) : null}
-        </div>
-      )}
-
-      {result === null && exercise.type === 'numeric' ? (
-        <details className="exercise-card__hint">
-          <summary><Lightbulb size={15} aria-hidden /> Voir un indice</summary>
-          <p>{exercise.hint}</p>
-        </details>
-      ) : null}
-
-      {result !== null ? (
-        <div className={cx('exercise-result', result === 'correct' ? 'exercise-result--ok' : 'exercise-result--ko')} role="status">
-          <div className="exercise-result__head">
-            {result === 'correct' ? <CheckCircle2 size={20} aria-hidden /> : <XCircle size={20} aria-hidden />}
-            <strong>{result === 'correct' ? 'Bonne réponse !' : 'Pas tout à fait…'}</strong>
-          </div>
-          {exercise.type === 'choice' && optionFeedback && (result === 'correct' || optionFeedback.feedback) ? (
-            <p>{result === 'correct' ? optionFeedback.feedback || exercise.explanation : optionFeedback.feedback || exercise.explanation}</p>
-          ) : null}
-          <p>{exercise.explanation}</p>
-          {exercise.type === 'numeric' ? (
-            <p className="small muted">Réponse attendue : {formatNumberFr(exercise.answer, 2).replace(/,00$/, '')} {exercise.unit} (tolérance ± {exercise.tolerance}).</p>
-          ) : null}
-          <Button variant="tonal" size="sm" icon={RotateCcw} onClick={reset}>
-            Réessayer l’exercice
-          </Button>
-        </div>
-      ) : null}
-    </Card>
-  );
+function buildSteps(lesson: Lesson): Step[] {
+  return [
+    { kind: 'intro' },
+    ...lesson.sections.map((_, index) => ({ kind: 'section' as const, index })),
+    { kind: 'example' },
+    { kind: 'exercise' },
+    ...lesson.quiz.map((_, index) => ({ kind: 'quiz' as const, index })),
+    { kind: 'summary' },
+    { kind: 'done' },
+  ];
 }
 
-function QuizBlock({ lesson }: { lesson: Lesson }) {
-  const { data, actions } = useApp();
-  const { showToast } = useUI();
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(false);
-  const record = data.lessonProgress[lesson.id];
-  const nextLesson = getNextLessonAfter(lesson.id);
-
-  const total = lesson.quiz.length;
-  const answeredCount = lesson.quiz.filter((question) => Boolean(answers[question.id])).length;
-  const correctCount = lesson.quiz.filter((question) => answers[question.id] === question.correctOptionId).length;
-  const score = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-  const passed = score >= PASS_THRESHOLD;
-
-  const submit = () => {
-    if (answeredCount < total) return;
-    actions.recordQuizAttempt(lesson.id, score, passed);
-    setSubmitted(true);
-    showToast(
-      passed
-        ? `Leçon validée ! Score : ${score} %. Progression enregistrée.`
-        : `Score : ${score} %. Il faut au moins ${PASS_THRESHOLD} % pour valider la leçon.`,
-      passed ? 'success' : 'info',
-    );
-  };
-
-  const retry = () => {
-    setAnswers({});
-    setSubmitted(false);
-  };
-
-  return (
-    <Card variant="filled" className="quiz-card" id="quiz">
-      <div className="quiz-card__head">
-        <span className="quiz-card__icon" aria-hidden><HelpCircle size={20} /></span>
-        <div>
-          <p className="eyebrow">Quiz de validation</p>
-          <h2 className="card-title">Vérifiez vos acquis</h2>
-          <p className="muted small">{total} question{total > 1 ? 's' : ''} · il faut au moins {PASS_THRESHOLD} % de bonnes réponses pour terminer la leçon. Plusieurs tentatives sont possibles.</p>
-        </div>
-        {record?.completed ? <span className="tag tag--simulable"><CheckCircle2 size={13} aria-hidden /> Déjà validée{record.score !== null ? ` · ${record.score} %` : ''}</span> : null}
-      </div>
-
-      <ol className="quiz-list">
-        {lesson.quiz.map((question, qIndex) => {
-          const selected = answers[question.id];
-          return (
-            <li key={question.id} className="quiz-question">
-              <p className="quiz-question__text">
-                <span className="quiz-question__num num">{qIndex + 1}.</span> {question.question}
-              </p>
-              <div className="choice-list" role="group" aria-label={`Question ${qIndex + 1}`}>
-                {question.options.map((option, oIndex) => {
-                  const isSelected = selected === option.id;
-                  const isCorrect = option.id === question.correctOptionId;
-                  const showCorrect = submitted && isCorrect;
-                  const showWrong = submitted && isSelected && !isCorrect;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      className={cx('choice-option', !submitted && isSelected && 'is-selected', showCorrect && 'is-correct', showWrong && 'is-wrong')}
-                      aria-pressed={isSelected}
-                      disabled={submitted}
-                      onClick={() => setAnswers((previous) => ({ ...previous, [question.id]: option.id }))}
-                    >
-                      <span className="choice-option__letter" aria-hidden>{String.fromCharCode(65 + oIndex)}</span>
-                      <span>{option.label}</span>
-                      {showCorrect ? <CheckCircle2 size={18} className="choice-option__mark" aria-hidden /> : showWrong ? <XCircle size={18} className="choice-option__mark" aria-hidden /> : null}
-                    </button>
-                  );
-                })}
-              </div>
-              {submitted ? (
-                <div className={cx('quiz-feedback', selected === question.correctOptionId ? 'quiz-feedback--ok' : 'quiz-feedback--ko')}>
-                  <strong>{selected === question.correctOptionId ? 'Correct.' : 'Réponse incorrecte.'}</strong> {question.explanation}
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
-
-      {!submitted ? (
-        <div className="quiz-card__actions">
-          <span className="muted small num">{answeredCount} / {total} question{total > 1 ? 's' : ''} répondue{answeredCount > 1 ? 's' : ''}</span>
-          <Button variant="filled" icon={CheckCircle2} disabled={answeredCount < total} onClick={submit}>
-            Valider le quiz
-          </Button>
-        </div>
-      ) : (
-        <div className={cx('quiz-result', passed ? 'quiz-result--ok' : 'quiz-result--ko')} role="status">
-          <div className="quiz-result__score">
-            <span className="quiz-result__value num">{score} %</span>
-            <span className="muted small">{correctCount} / {total} bonnes réponses</span>
-          </div>
-          <div className="quiz-result__text">
-            <strong>{passed ? 'Leçon terminée, félicitations !' : `Presque ! Il faut ${PASS_THRESHOLD} % pour valider.`}</strong>
-            <p>
-              {passed
-                ? 'Votre progression et votre meilleur score sont enregistrés localement. Vous pouvez continuer vers la leçon suivante ou revoir les explications.'
-                : 'Relisez les explications ci-dessus, puis retentez le quiz. Chaque tentative est enregistrée sans effacer votre meilleur score.'}
-            </p>
-            <div className="quiz-result__actions">
-              {passed && nextLesson ? (
-                <Button variant="filled" trailingIcon={ArrowRight} onClick={() => navigate(lessonRoute(nextLesson.id))}>
-                  Leçon suivante
-                </Button>
-              ) : null}
-              {passed && !nextLesson ? (
-                <Button variant="filled" icon={GraduationCap} onClick={() => navigate('/academy')}>
-                  Retour à Academy
-                </Button>
-              ) : null}
-              <Button variant={passed ? 'tonal' : 'filled'} icon={RotateCcw} onClick={retry}>
-                {passed ? 'Refaire le quiz' : 'Réessayer le quiz'}
-              </Button>
-              {passed ? (
-                <Button variant="text" onClick={() => navigate('/academy')}>Retour à Academy</Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      )}
-    </Card>
-  );
-}
+const PRAISE = ['Excellent !', 'Bravo !', 'Bien joué !', 'C’est exact !'];
 
 export function LessonDetailPage({ lessonId }: { lessonId: string }) {
   const lesson = getLesson(lessonId);
   const { data, actions } = useApp();
+  const { showToast } = useUI();
+
+  const steps = useMemo(() => (lesson ? buildSteps(lesson) : []), [lesson]);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [numericValue, setNumericValue] = useState('');
+  const [inputError, setInputError] = useState<string | null>(null);
+  const [answerState, setAnswerState] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const recordedRef = useRef(false);
 
   useEffect(() => {
     if (lesson) actions.touchLesson(lesson.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
 
-  if (!lesson) {
+  const current: Step | null = steps[stepIndex] ?? null;
+  const totalQuiz = lesson?.quiz.length ?? 0;
+  const correctCount = lesson ? lesson.quiz.filter((question) => quizAnswers[question.id] === question.correctOptionId).length : 0;
+  const score = totalQuiz > 0 ? Math.round((correctCount / totalQuiz) * 100) : 0;
+  const passed = score >= PASS_THRESHOLD;
+  const firstQuizIndex = useMemo(() => steps.findIndex((step) => step.kind === 'quiz'), [steps]);
+
+  // Enregistre le score (et valide la leçon à partir de 75 %) à l'arrivée sur l'écran de fin.
+  useEffect(() => {
+    if (!lesson || current?.kind !== 'done' || recordedRef.current) return;
+    recordedRef.current = true;
+    actions.recordQuizAttempt(lesson.id, score, passed);
+    showToast(
+      passed
+        ? `Leçon validée ! Score : ${score} %. Progression enregistrée.`
+        : `Score : ${score} %. Il faut au moins ${PASS_THRESHOLD} % pour valider la leçon.`,
+      passed ? 'success' : 'info',
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.kind]);
+
+  if (!lesson || !current) {
     return (
       <div className="page lesson-page">
         <Card variant="filled">
@@ -315,169 +113,509 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
   }
 
   const module = getModule(lesson.moduleId);
-  const index = LESSONS.findIndex((item) => item.id === lesson.id);
-  const previous = index > 0 ? LESSONS[index - 1] : null;
-  const next = index < LESSONS.length - 1 ? LESSONS[index + 1] : null;
-  const record = data.lessonProgress[lesson.id];
-  const completed = Boolean(record?.completed);
-  const progressPct = completed ? 100 : record?.progress ?? 0;
+  const globalIndex = LESSONS.findIndex((item) => item.id === lesson.id);
+  const previous = globalIndex > 0 ? LESSONS[globalIndex - 1] : null;
+  const nextLesson = getNextLessonAfter(lesson.id);
+  const reduced = typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
+  const progressPct = current.kind === 'done' ? 100 : Math.round((stepIndex / Math.max(1, steps.length - 1)) * 100);
+
+  const goTo = (index: number) => {
+    const target = Math.max(0, Math.min(steps.length - 1, index));
+    // Quitter l'écran de fin (ex. « Revoir la leçon ») permet de réenregistrer la tentative suivante.
+    if (target !== steps.length - 1) recordedRef.current = false;
+    setStepIndex(target);
+    setSelectedOption(null);
+    setNumericValue('');
+    setInputError(null);
+    setAnswerState('idle');
+  };
+  const goNext = () => goTo(stepIndex + 1);
+
+  const checkExercise = () => {
+    const exercise = lesson.exercise;
+    if (exercise.type === 'numeric') {
+      const parsed = parseDecimalInput(numericValue);
+      if (!parsed || !Number.isFinite(Number(parsed))) {
+        setInputError('Saisissez un nombre valide (ex. : 150 ou 12,5).');
+        return;
+      }
+      setInputError(null);
+      const diff = Math.abs(Number(parsed) - exercise.answer);
+      setAnswerState(diff <= exercise.tolerance ? 'correct' : 'wrong');
+      return;
+    }
+    if (!selectedOption) return;
+    const option = exercise.options.find((item) => item.id === selectedOption);
+    setAnswerState(option?.correct ? 'correct' : 'wrong');
+  };
+
+  const checkQuiz = (questionIndex: number) => {
+    const question = lesson.quiz[questionIndex];
+    if (!selectedOption) return;
+    setQuizAnswers((previousAnswers) => ({ ...previousAnswers, [question.id]: selectedOption }));
+    setAnswerState(selectedOption === question.correctOptionId ? 'correct' : 'wrong');
+  };
+
+  const retryQuiz = () => {
+    setQuizAnswers({});
+    setSelectedOption(null);
+    setNumericValue('');
+    setInputError(null);
+    setAnswerState('idle');
+    recordedRef.current = false;
+    setStepIndex(firstQuizIndex >= 0 ? firstQuizIndex : 0);
+  };
+
+  const validateCurrent = () => {
+    if (current.kind === 'exercise') checkExercise();
+    else if (current.kind === 'quiz') checkQuiz(current.index);
+  };
+
+  // ── Contenu de l'étape courante ────────────────────────────────────────────
+
+  let stepContent: React.ReactNode = null;
+  if (current.kind === 'intro') {
+    stepContent = (
+      <div className="duo-card duo-card--intro">
+        <div className="duo-intro">
+          <DuoMascot size={132} className="duo-intro__mascot" />
+          <div className="duo-bubble">
+            <p className="duo-kicker">Unité {module?.order} · Leçon {globalIndex + 1} sur {LESSONS.length}</p>
+            <h1 className="duo-card__title duo-card__title--hero">{lesson.title}</h1>
+            <p className="duo-intro__text">{lesson.intro}</p>
+          </div>
+        </div>
+        <div className="duo-intro__meta">
+          <span className="duo-pill"><Clock size={14} aria-hidden /> {lesson.durationMinutes} min</span>
+          <span className="duo-pill"><HelpCircle size={14} aria-hidden /> {totalQuiz} question{totalQuiz > 1 ? 's' : ''}</span>
+          <span className="duo-pill"><Target size={14} aria-hidden /> {PASS_THRESHOLD} % pour valider</span>
+          {lesson.coachPrompt ? (
+            <button type="button" className="duo-pill duo-pill--action" onClick={() => navigate(coachRoute(lesson.id))}>
+              <Sparkles size={14} aria-hidden /> TradeCoach
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  } else if (current.kind === 'section') {
+    const section = lesson.sections[current.index];
+    stepContent = (
+      <div className="duo-card">
+        <p className="duo-kicker">Leçon · {current.index + 1}/{lesson.sections.length}</p>
+        {section.title ? <h2 className="duo-card__title">{section.title}</h2> : null}
+        <div className="duo-prose">
+          {section.body.map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+        {section.bullets && section.bullets.length > 0 ? (
+          <ul className="duo-bullets">
+            {section.bullets.map((bullet, index) => (
+              <li key={index}>
+                <span className="duo-bullets__icon" aria-hidden><Check size={15} strokeWidth={3} /></span>
+                <span>{bullet}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {section.illustration ? <LessonIllustration kind={section.illustration} caption={section.illustrationCaption} /> : null}
+      </div>
+    );
+  } else if (current.kind === 'example') {
+    stepContent = (
+      <div className="duo-card">
+        <p className="duo-kicker">Exemple pratique</p>
+        <h2 className="duo-card__title">{lesson.example.title}</h2>
+        <div className="duo-prose">
+          {lesson.example.body.map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+        <div className="duo-takeaway">
+          <span className="duo-takeaway__icon" aria-hidden><Lightbulb size={20} /></span>
+          <p><strong>À retenir :</strong> {lesson.example.takeaway}</p>
+        </div>
+      </div>
+    );
+  } else if (current.kind === 'exercise') {
+    const exercise = lesson.exercise;
+    stepContent = (
+      <div className="duo-card duo-card--question">
+        <div className="duo-qhead">
+          <span className="duo-qicon" aria-hidden><Target size={22} /></span>
+          <div>
+            <p className="duo-kicker">Mini-exercice</p>
+            <h2 className="duo-card__title">À toi de jouer</h2>
+          </div>
+        </div>
+        <p className="duo-question">{exercise.prompt}</p>
+
+        {exercise.type === 'numeric' ? (
+          <form
+            className="duo-numeric"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (answerState === 'idle') validateCurrent();
+            }}
+          >
+            <div
+              className={cx(
+                'duo-input-wrap',
+                inputError && 'has-error',
+                answerState === 'correct' && 'is-correct',
+                answerState === 'wrong' && 'is-wrong',
+              )}
+            >
+              <input
+                className="duo-input"
+                value={numericValue}
+                onChange={(event) => {
+                  setNumericValue(event.target.value);
+                  setAnswerState('idle');
+                  setInputError(null);
+                }}
+                inputMode="decimal"
+                placeholder="Ta réponse…"
+                aria-label="Ta réponse"
+                autoComplete="off"
+                disabled={answerState === 'correct'}
+              />
+              <span className="duo-input__unit">{exercise.unit}</span>
+            </div>
+            {inputError ? <p className="duo-input__error" role="alert">{inputError}</p> : null}
+            {answerState === 'idle' ? (
+              <details className="duo-hint">
+                <summary><Lightbulb size={15} aria-hidden /> Voir un indice</summary>
+                <p>{exercise.hint}</p>
+              </details>
+            ) : null}
+          </form>
+        ) : (
+          <div className="duo-options" role="group" aria-label="Réponses possibles">
+            {exercise.options.map((option, index) => {
+              const isSelected = selectedOption === option.id;
+              const showCorrect = answerState !== 'idle' && option.correct;
+              const showWrong = answerState !== 'idle' && isSelected && !option.correct;
+              return (
+                <motion.button
+                  key={option.id}
+                  type="button"
+                  className={cx(
+                    'duo-option',
+                    isSelected && answerState === 'idle' && 'is-selected',
+                    showCorrect && 'is-correct',
+                    showWrong && 'is-wrong',
+                  )}
+                  disabled={answerState !== 'idle'}
+                  aria-pressed={isSelected}
+                  whileTap={answerState === 'idle' ? { scale: 0.985, y: 3 } : undefined}
+                  onClick={() => setSelectedOption(option.id)}
+                >
+                  <span className="duo-option__letter" aria-hidden>{String.fromCharCode(65 + index)}</span>
+                  <span className="duo-option__text">{option.label}</span>
+                  {showCorrect ? <CheckCircle2 size={22} className="duo-option__mark" aria-hidden /> : showWrong ? <XCircle size={22} className="duo-option__mark" aria-hidden /> : null}
+                </motion.button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  } else if (current.kind === 'quiz') {
+    const question = lesson.quiz[current.index];
+    stepContent = (
+      <div className="duo-card duo-card--question">
+        <div className="duo-qhead">
+          <span className="duo-qicon duo-qicon--quiz" aria-hidden><HelpCircle size={22} /></span>
+          <div>
+            <p className="duo-kicker">Question {current.index + 1} sur {totalQuiz}</p>
+            <h2 className="duo-card__title">Quiz de validation</h2>
+          </div>
+        </div>
+        <p className="duo-question">{question.question}</p>
+        <div className="duo-options" role="group" aria-label={`Question ${current.index + 1}`}>
+          {question.options.map((option, index) => {
+            const isSelected = selectedOption === option.id;
+            const showCorrect = answerState !== 'idle' && option.id === question.correctOptionId;
+            const showWrong = answerState !== 'idle' && isSelected && option.id !== question.correctOptionId;
+            return (
+              <motion.button
+                key={option.id}
+                type="button"
+                className={cx(
+                  'duo-option',
+                  isSelected && answerState === 'idle' && 'is-selected',
+                  showCorrect && 'is-correct',
+                  showWrong && 'is-wrong',
+                )}
+                disabled={answerState !== 'idle'}
+                aria-pressed={isSelected}
+                whileTap={answerState === 'idle' ? { scale: 0.985, y: 3 } : undefined}
+                onClick={() => setSelectedOption(option.id)}
+              >
+                <span className="duo-option__letter" aria-hidden>{String.fromCharCode(65 + index)}</span>
+                <span className="duo-option__text">{option.label}</span>
+                {showCorrect ? <CheckCircle2 size={22} className="duo-option__mark" aria-hidden /> : showWrong ? <XCircle size={22} className="duo-option__mark" aria-hidden /> : null}
+              </motion.button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  } else if (current.kind === 'summary') {
+    stepContent = (
+      <div className="duo-card">
+        <p className="duo-kicker">Récapitulatif</p>
+        <h2 className="duo-card__title">Les points essentiels</h2>
+        <ul className="duo-bullets">
+          {lesson.summary.map((item, index) => (
+            <li key={index}>
+              <span className="duo-bullets__icon" aria-hidden><Check size={15} strokeWidth={3} /></span>
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="duo-terms">
+          <p className="eyebrow">Notions clés</p>
+          <dl>
+            {lesson.keyTerms.map((term) => (
+              <div key={term.term}>
+                <dt>{term.term}</dt>
+                <dd>{term.definition}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <button type="button" className="duo-secondary duo-secondary--block" onClick={() => navigate(coachRoute(lesson.id))}>
+          <Sparkles size={17} aria-hidden /> Reprendre cette leçon avec TradeCoach
+        </button>
+      </div>
+    );
+  } else {
+    // Écran de fin
+    const radius = 52;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference * (1 - Math.max(0, Math.min(100, score)) / 100);
+    stepContent = (
+      <div className="duo-done">
+        {!reduced ? (
+          <div className="duo-confetti" aria-hidden>
+            {Array.from({ length: 28 }).map((_, index) => (
+              <span
+                key={index}
+                className={`duo-confetti__piece duo-confetti__piece--${index % 5}`}
+                style={{
+                  left: `${(index * 37 + 9) % 100}%`,
+                  animationDelay: `${(index % 9) * 0.11}s`,
+                  animationDuration: `${2.1 + (index % 5) * 0.32}s`,
+                }}
+              />
+            ))}
+          </div>
+        ) : null}
+        <DuoMascot size={148} mood={passed ? 'cheer' : 'sad'} />
+        <p className="duo-kicker">{passed ? 'Leçon terminée' : 'Presque terminé'}</p>
+        <h2 className="duo-done__title">{passed ? 'Bravo, leçon validée !' : 'Encore un petit effort'}</h2>
+        <div className="duo-score-ring">
+          <svg viewBox="0 0 124 124" width="148" height="148" aria-hidden>
+            <circle cx="62" cy="62" r={radius} fill="none" stroke="var(--md-outline-variant)" strokeWidth="10" opacity="0.55" />
+            <motion.circle
+              cx="62"
+              cy="62"
+              r={radius}
+              fill="none"
+              stroke={passed ? 'var(--positive)' : 'var(--negative)'}
+              strokeWidth="10"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              transform="rotate(-90 62 62)"
+              initial={{ strokeDashoffset: reduced ? offset : circumference }}
+              animate={{ strokeDashoffset: offset }}
+              transition={{ duration: 1.05, ease: [0.2, 0, 0, 1], delay: 0.15 }}
+            />
+          </svg>
+          <div className="duo-score-ring__value">
+            <strong className="num">{score} %</strong>
+            <span>{correctCount} / {totalQuiz} au quiz</span>
+          </div>
+        </div>
+        <p className="duo-done__text">
+          {passed
+            ? 'Ton score et ta progression sont enregistrés sur cet appareil. Enchaîne avec la suite du parcours !'
+            : `Il faut au moins ${PASS_THRESHOLD} % pour valider la leçon. Relis les points essentiels puis retente le quiz : chaque tentative est enregistrée sans effacer ton meilleur score.`}
+        </p>
+        <div className="duo-done__actions">
+          {passed ? (
+            nextLesson ? (
+              <button type="button" className="duo-cta duo-cta--wide" onClick={() => navigate(lessonRoute(nextLesson.id))}>
+                Leçon suivante <ArrowRight size={20} aria-hidden />
+              </button>
+            ) : (
+              <button type="button" className="duo-cta duo-cta--wide" onClick={() => navigate('/academy')}>
+                <GraduationCap size={20} aria-hidden /> Retour à Academy
+              </button>
+            )
+          ) : (
+            <button type="button" className="duo-cta duo-cta--wide" onClick={retryQuiz}>
+              <RotateCcw size={19} aria-hidden /> Réessayer le quiz
+            </button>
+          )}
+          {passed ? (
+            <button type="button" className="duo-secondary duo-secondary--block" onClick={retryQuiz}>
+              <RotateCcw size={16} aria-hidden /> Refaire le quiz
+            </button>
+          ) : (
+            <button type="button" className="duo-secondary duo-secondary--block" onClick={() => goTo(0)}>
+              <BookOpen size={16} aria-hidden /> Revoir la leçon
+            </button>
+          )}
+          <div className="duo-done__links">
+            {previous ? (
+              <button type="button" className="duo-link" onClick={() => navigate(lessonRoute(previous.id))}>
+                <ArrowLeft size={14} aria-hidden /> Leçon précédente
+              </button>
+            ) : null}
+            <button type="button" className="duo-link" onClick={() => navigate('/academy')}>Retour à Academy</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Bandeau de correction immédiate ────────────────────────────────────────
+
+  let feedback: { title: string; explanation: string; answer?: string } | null = null;
+  if (answerState !== 'idle' && current.kind === 'exercise') {
+    const exercise = lesson.exercise;
+    const ok = answerState === 'correct';
+    let answer: string | undefined;
+    if (!ok) {
+      if (exercise.type === 'numeric') {
+        answer = `Réponse attendue : ${formatNumberFr(exercise.answer, 2).replace(/,00$/, '')} ${exercise.unit}`;
+      } else {
+        const correctOption = exercise.options.find((option) => option.correct);
+        if (correctOption) answer = `Bonne réponse : ${correctOption.label}`;
+      }
+    } else if (exercise.type === 'choice') {
+      const chosen = exercise.options.find((option) => option.id === selectedOption);
+      if (chosen?.feedback) answer = chosen.feedback;
+    }
+    feedback = {
+      title: ok ? PRAISE[stepIndex % PRAISE.length] : 'Presque !',
+      explanation: exercise.explanation,
+      answer,
+    };
+  } else if (answerState !== 'idle' && current.kind === 'quiz') {
+    const question = lesson.quiz[current.index];
+    const ok = answerState === 'correct';
+    const correctOption = question.options.find((option) => option.id === question.correctOptionId);
+    feedback = {
+      title: ok ? PRAISE[current.index % PRAISE.length] : 'Pas tout à fait…',
+      explanation: question.explanation,
+      answer: ok ? undefined : `Bonne réponse : ${correctOption?.label ?? ''}`,
+    };
+  }
+
+  const isQuestion = current.kind === 'exercise' || current.kind === 'quiz';
+  const canCheck =
+    current.kind === 'exercise'
+      ? lesson.exercise.type === 'numeric'
+        ? numericValue.trim() !== ''
+        : selectedOption !== null
+      : current.kind === 'quiz'
+        ? selectedOption !== null
+        : true;
+
+  let primaryLabel = 'Continuer';
+  if (current.kind === 'intro') primaryLabel = 'C’est parti';
+  else if (current.kind === 'summary') primaryLabel = 'Terminer la leçon';
+  else if (current.kind === 'quiz' && current.index === totalQuiz - 1 && answerState !== 'idle') primaryLabel = 'Voir mon résultat';
 
   return (
-    <div className="page lesson-page">
-      <div className="asset-topline">
-        <Button variant="text" size="sm" icon={ArrowLeft} onClick={() => navigate('/academy')}>
-          Retour à Academy
-        </Button>
+    <div className="duo-player">
+      <header className="duo-player__head">
+        <button type="button" className="duo-close" onClick={() => navigate('/academy')} aria-label="Quitter la leçon">
+          <X size={22} aria-hidden />
+        </button>
+        <div
+          className="duo-player__progress"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPct}
+          aria-label="Progression de la leçon"
+        >
+          <motion.span
+            className="duo-player__bar"
+            animate={{ width: `${Math.max(progressPct, 3)}%` }}
+            transition={{ type: 'spring', stiffness: 190, damping: 26 }}
+          />
+        </div>
+        <span className="duo-player__count num">{Math.min(stepIndex + 1, steps.length)}/{steps.length}</span>
+      </header>
+
+      <div className="duo-player__stage">
+        <motion.div
+          key={`${lesson.id}-${stepIndex}`}
+          className="duo-player__step"
+          initial={{ opacity: 0, x: 34 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
+        >
+          {stepContent}
+        </motion.div>
       </div>
 
-      {/* En-tête de leçon */}
-      <Card variant="tonal" className="lesson-hero">
-        <div className="lesson-hero__main">
-          <div>
-            <div className="lesson-hero__tags">
-              <span className="tag tag--neutral">Module {module?.order} · {module?.shortTitle}</span>
-              <span className="tag tag--neutral"><Clock size={12} aria-hidden /> {lesson.durationMinutes} min</span>
-              <span className="tag tag--neutral">Leçon {index + 1} sur {LESSONS.length}</span>
-              {completed ? <span className="tag tag--simulable"><CheckCircle2 size={12} aria-hidden /> Terminée</span> : null}
-            </div>
-            <h1 className="lesson-hero__title">{lesson.title}</h1>
-            <p className="lesson-hero__desc">{lesson.shortDescription}</p>
-          </div>
-          <span className="lesson-hero__icon" aria-hidden><BookOpen size={28} /></span>
-        </div>
-        <div className="lesson-hero__progress">
-          <div className="row between small">
-            <span className="muted">Progression de la leçon</span>
-            <span className="num">{progressPct} %</span>
-          </div>
-          <Progress value={progressPct} label="Progression de la leçon" />
-        </div>
-      </Card>
-
-      <div className="lesson-layout">
-        <main className="lesson-main">
-          {/* Introduction */}
-          <Card variant="filled" className="lesson-intro">
-            <p className="eyebrow">Introduction</p>
-            <p className="lesson-intro__text">{lesson.intro}</p>
-          </Card>
-
-          {/* Sections illustrées */}
-          {lesson.sections.map((section, sectionIndex) => (
-            <article key={sectionIndex} className="lesson-section">
-              {section.title ? <h2 className="lesson-section__title">{section.title}</h2> : null}
-              {section.body.map((paragraph, pIndex) => (
-                <p key={pIndex} className="lesson-section__p">{paragraph}</p>
-              ))}
-              {section.bullets && section.bullets.length > 0 ? (
-                <ul className="lesson-section__bullets">
-                  {section.bullets.map((bullet, bIndex) => (
-                    <li key={bIndex}>{bullet}</li>
-                  ))}
-                </ul>
-              ) : null}
-              {section.illustration ? <LessonIllustration kind={section.illustration} caption={section.illustrationCaption} /> : null}
-            </article>
-          ))}
-
-          {/* Exemple pratique */}
-          <Card variant="tonal" className="lesson-example">
-            <p className="eyebrow">Exemple pratique</p>
-            <h2 className="card-title">{lesson.example.title}</h2>
-            {lesson.example.body.map((paragraph, pIndex) => (
-              <p key={pIndex} className="lesson-example__p">{paragraph}</p>
-            ))}
-            <div className="lesson-example__takeaway">
-              <Lightbulb size={18} aria-hidden />
-              <p><strong>À retenir :</strong> {lesson.example.takeaway}</p>
-            </div>
-          </Card>
-
-          {/* Mini-exercice */}
-          <ExerciseBlock key={`exercise-${lesson.id}`} lesson={lesson} />
-
-          {/* Quiz */}
-          <QuizBlock key={`quiz-${lesson.id}`} lesson={lesson} />
-
-          {/* Récapitulatif */}
-          <Card variant="filled" className="lesson-summary">
-            <p className="eyebrow">Récapitulatif</p>
-            <h2 className="card-title">Les points essentiels</h2>
-            <ul className="lesson-summary__list">
-              {lesson.summary.map((item, itemIndex) => (
-                <li key={itemIndex}>
-                  <CheckCircle2 size={18} aria-hidden />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="lesson-summary__actions">
-              <Button variant="tonal" icon={Sparkles} onClick={() => navigate(coachRoute(lesson.id))}>
-                Reprendre cette leçon avec TradeCoach
-              </Button>
-            </div>
-          </Card>
-
-          {/* Navigation entre leçons */}
-          <nav className="lesson-nav" aria-label="Navigation entre les leçons">
-            {previous ? (
-              <button type="button" className="lesson-nav__btn" onClick={() => navigate(lessonRoute(previous.id))}>
-                <span className="muted small"><ArrowLeft size={14} aria-hidden /> Leçon précédente</span>
-                <strong>{previous.title}</strong>
-              </button>
-            ) : (
-              <span />
-            )}
-            {next ? (
-              <button type="button" className="lesson-nav__btn lesson-nav__btn--next" onClick={() => navigate(lessonRoute(next.id))}>
-                <span className="muted small">Leçon suivante <ArrowRight size={14} aria-hidden /></span>
-                <strong>{next.title}</strong>
-              </button>
-            ) : (
-              <button type="button" className="lesson-nav__btn lesson-nav__btn--next" onClick={() => navigate('/academy')}>
-                <span className="muted small">Fin du parcours</span>
-                <strong>Retour à Academy</strong>
-              </button>
-            )}
-          </nav>
-        </main>
-
-        <aside className="lesson-aside">
-          <Card variant="filled" className="lesson-terms">
-            <div className="card-head">
-              <div>
-                <p className="eyebrow">Glossaire</p>
-                <h2 className="card-title">Notions clés</h2>
-              </div>
-            </div>
-            <dl className="key-terms">
-              {lesson.keyTerms.map((keyTerm) => (
-                <div key={keyTerm.term}>
-                  <dt>{keyTerm.term}</dt>
-                  <dd>{keyTerm.definition}</dd>
+      {current.kind !== 'done' ? (
+        <footer className="duo-footer">
+          {feedback ? (
+              <motion.div
+                key={`feedback-${stepIndex}`}
+                className={cx('duo-feedback', answerState === 'correct' ? 'is-correct' : 'is-wrong')}
+                role="status"
+                aria-live="polite"
+                initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+              >
+                <span className="duo-feedback__icon" aria-hidden>
+                  {answerState === 'correct' ? <CheckCircle2 size={24} /> : <XCircle size={24} />}
+                </span>
+                <div className="duo-feedback__body">
+                  <strong>{feedback.title}</strong>
+                  {feedback.answer ? <p className="duo-feedback__answer">{feedback.answer}</p> : null}
+                  <p>{feedback.explanation}</p>
+                  {current.kind === 'exercise' && answerState === 'wrong' ? (
+                    <button
+                      type="button"
+                      className="duo-feedback__retry"
+                      onClick={() => {
+                        setAnswerState('idle');
+                        setSelectedOption(null);
+                        setNumericValue('');
+                        setInputError(null);
+                      }}
+                    >
+                      <RotateCcw size={14} aria-hidden /> Réessayer
+                    </button>
+                  ) : null}
                 </div>
-              ))}
-            </dl>
-          </Card>
-          <Card variant="tonal" className="lesson-coach-card">
-            <span className="lesson-coach-card__icon" aria-hidden><MessageCircle size={22} /></span>
-            <h3 className="card-title">Une notion à éclaircir ?</h3>
-            <p className="muted small">TradeCoach reprend les idées de cette leçon étape par étape, avec des exemples et sans jargon inutile.</p>
-            <Button variant="filled" size="sm" icon={Sparkles} onClick={() => navigate(coachRoute(lesson.id))}>
-              Demander à TradeCoach
-            </Button>
-          </Card>
-          {lesson.coachPrompt ? (
-            <Card variant="outlined" className="lesson-prompt">
-              <p className="eyebrow">Question suggérée</p>
-              <p className="small">« {lesson.coachPrompt} »</p>
-              <Button variant="text" size="sm" trailingIcon={ArrowRight} onClick={() => navigate(coachRoute(lesson.id))}>
-                Poser cette question
-              </Button>
-            </Card>
-          ) : null}
-        </aside>
-      </div>
+              </motion.div>
+            ) : null}
+
+          <div className="duo-footer__actions">
+            {isQuestion && answerState === 'idle' ? (
+              <button type="button" className="duo-cta duo-cta--wide" disabled={!canCheck} onClick={validateCurrent}>
+                Vérifier
+              </button>
+            ) : (
+              <button type="button" className="duo-cta duo-cta--wide" onClick={goNext}>
+                {primaryLabel} <ArrowRight size={20} aria-hidden />
+              </button>
+            )}
+          </div>
+        </footer>
+      ) : null}
     </div>
   );
 }

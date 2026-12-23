@@ -12,6 +12,8 @@ export interface QuoteFreshnessInput {
   mode: QuoteMode;
   collectedAt: string;
   quoteTime: string;
+  /** 'collected' : la fraîcheur se mesure à l'heure de collecte (marché fermé ou cotation quotidienne). */
+  freshnessBasis?: 'quote' | 'collected';
 }
 
 function unavailableStatus(detail = 'Aucune cotation disponible pour cet actif.'): QuoteStatus {
@@ -26,9 +28,13 @@ function unavailableStatus(detail = 'Aucune cotation disponible pour cet actif.'
 }
 
 export function quoteAgeMs(meta: QuoteFreshnessInput, now: number): number {
+  const collected = Date.parse(meta.collectedAt);
+  if (meta.freshnessBasis === 'collected') {
+    if (!Number.isFinite(collected)) return Number.POSITIVE_INFINITY;
+    return Math.max(0, now - collected);
+  }
   const primary = Date.parse(meta.quoteTime || meta.collectedAt);
-  const fallback = Date.parse(meta.collectedAt);
-  const reference = Number.isFinite(primary) ? primary : fallback;
+  const reference = Number.isFinite(primary) ? primary : collected;
   if (!Number.isFinite(reference)) return Number.POSITIVE_INFINITY;
   return Math.max(0, now - reference);
 }

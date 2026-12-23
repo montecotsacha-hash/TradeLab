@@ -185,7 +185,7 @@ export function HomePage() {
           </p>
         </div>
         <div className="home-greeting__side">
-          {providerInfo.isDemo ? <DataBadge kind="simulated" label="DONNÉES SIMULÉES" title={providerInfo.detail} /> : <DataBadge kind="delayed" label="Cotations API" title={providerInfo.detail} />}
+          {providerInfo.isDemo ? <DataBadge kind="simulated" label="DONNÉES SIMULÉES" title={providerInfo.detail} /> : <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />}
           <Button variant="tonal" size="sm" icon={RefreshCw} loading={refreshingHome || refreshing} onClick={() => void handleRefresh()}>
             Actualiser
           </Button>

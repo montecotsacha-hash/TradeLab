@@ -2,7 +2,7 @@
 // Les couleurs sont calculées en OKLCH puis converties en sRGB avec réduction de chroma
 // pour rester dans le gamut. Aucune dépendance externe n'est nécessaire.
 
-export const DEFAULT_ACCENT = '#586A82';
+export const DEFAULT_ACCENT = '#6750A4';
 
 export interface AccentPreset {
   name: string;
@@ -10,15 +10,15 @@ export interface AccentPreset {
 }
 
 export const ACCENT_PRESETS: AccentPreset[] = [
-  { name: 'Bleu-gris', hex: '#586A82' },
-  { name: 'Indigo', hex: '#5A5F9E' },
-  { name: 'Sauge', hex: '#4F7765' },
-  { name: 'Turquoise', hex: '#2E7379' },
-  { name: 'Ambre', hex: '#99702F' },
-  { name: 'Terracotta', hex: '#A4553F' },
-  { name: 'Rose', hex: '#9A526B' },
-  { name: 'Violet', hex: '#7455A3' },
-  { name: 'Ardoise', hex: '#5B6470' },
+  { name: 'Violet', hex: '#6750A4' },
+  { name: 'Indigo', hex: '#4F5DA8' },
+  { name: 'Bleu océan', hex: '#2F6DA8' },
+  { name: 'Turquoise', hex: '#00696E' },
+  { name: 'Vert menthe', hex: '#2E6B4F' },
+  { name: 'Ambre', hex: '#8A5A00' },
+  { name: 'Orange brûlé', hex: '#A34D2A' },
+  { name: 'Rose orchidée', hex: '#9C3F63' },
+  { name: 'Framboise', hex: '#A43A4E' },
 ];
 
 type RGB = [number, number, number];
@@ -163,17 +163,17 @@ export function buildMaterialScheme(accentInput: string, isDark: boolean): Resol
 
   const chromatic = seed.C >= 0.008;
   const baseHue = chromatic ? seed.h : 0;
-  const primaryChroma = chromatic ? Math.min(0.15, Math.max(0.022, seed.C * 1.12)) : seed.C;
+  const primaryChroma = chromatic ? Math.min(0.19, Math.max(0.06, seed.C * 1.32)) : seed.C;
   const primaryHue = baseHue;
-  const secondaryHue = (baseHue + 14) % 360;
-  const tertiaryHue = (baseHue + 58) % 360;
+  const secondaryHue = (baseHue + 16) % 360;
+  const tertiaryHue = (baseHue + 62) % 360;
   const neutralHue = baseHue;
-  const neutralChroma = Math.min(0.011, seed.C * 0.16);
-  const neutralVariantChroma = Math.min(0.03, seed.C * 0.4);
+  const neutralChroma = Math.min(0.024, Math.max(0.006, seed.C * 0.22));
+  const neutralVariantChroma = Math.min(0.05, Math.max(0.014, seed.C * 0.55));
 
   const primary = makePalette(primaryHue, primaryChroma);
-  const secondary = makePalette(secondaryHue, primaryChroma * 0.42);
-  const tertiary = makePalette(tertiaryHue, primaryChroma * 0.86);
+  const secondary = makePalette(secondaryHue, primaryChroma * 0.5);
+  const tertiary = makePalette(tertiaryHue, Math.min(0.18, primaryChroma * 0.95));
   const neutral = makePalette(neutralHue, neutralChroma);
   const neutralVariant = makePalette(neutralHue, neutralVariantChroma);
   const error = makePalette(27, 0.16);

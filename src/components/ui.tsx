@@ -499,6 +499,7 @@ export function AnimatedNumber({
   duration?: number;
 }) {
   const [display, setDisplay] = useState(value);
+  const [flash, setFlash] = useState<{ id: number; dir: 'up' | 'down' } | null>(null);
   const previousRef = useRef(value);
   const frameRef = useRef<number | null>(null);
 
@@ -506,6 +507,10 @@ export function AnimatedNumber({
     const from = previousRef.current;
     const to = value;
     previousRef.current = to;
+    if (Number.isFinite(from) && Number.isFinite(to) && from !== to) {
+      const dir = to > from ? 'up' : 'down';
+      setFlash((current) => ({ id: (current?.id ?? 0) + 1, dir }));
+    }
     if (!Number.isFinite(to)) {
       setDisplay(to);
       return;
@@ -532,8 +537,13 @@ export function AnimatedNumber({
   }, [value, duration]);
 
   return (
-    <span className={cx('num', className)} aria-label={Number.isFinite(value) ? format(value) : undefined}>
-      {Number.isFinite(display) ? format(display) : '—'}
+    <span className={cx('num', 'animated-number', className)} aria-label={Number.isFinite(value) ? format(value) : undefined}>
+      <span
+        key={flash?.id ?? 0}
+        className={cx('animated-number__value', flash && `animated-number__value--${flash.dir}`)}
+      >
+        {Number.isFinite(display) ? format(display) : '—'}
+      </span>
     </span>
   );
 }

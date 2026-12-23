@@ -56,6 +56,21 @@ export interface TradeQuoteMeta extends QuoteFreshnessInput {
   source: string;
 }
 
+/**
+ * Extrait les métadonnées de fraîcheur d'une cotation pour construire une commande
+ * (ticket manuel ou sortie automatique stop-loss / take-profit).
+ */
+export function quoteMetaFromQuote(quote: MarketQuote): TradeQuoteMeta {
+  return {
+    source: quote.source,
+    collectedAt: quote.collectedAt,
+    quoteTime: quote.quoteTime,
+    freshnessBasis: quote.freshnessBasis,
+    mode: quote.mode,
+    isDemo: quote.isDemo,
+  };
+}
+
 export interface TradeCommand {
   assetId: string;
   side: TransactionType;

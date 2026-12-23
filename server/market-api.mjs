@@ -1,6 +1,7 @@
 // Proxy de marché côté serveur pour TradeLab.
-// La clé API (TWELVE_DATA_API_KEY) reste ici et n'est jamais envoyée au navigateur.
-// Sans clé, l'application bascule en mode démonstration (données simulées).
+// - Par défaut (aucune clé) : cotations réelles Yahoo Finance, lues côté serveur.
+// - Si TWELVE_DATA_API_KEY est définie : Twelve Data devient la source prioritaire.
+// Les clés API restent ici et ne sont jamais envoyées au navigateur.
 
 import { readFileSync } from 'node:fs';
 
@@ -19,6 +20,60 @@ const RANGE_CONFIG = {
   '5Y': { interval: '1week', outputsize: 260 },
 };
 
+// Correspondance des identifiants TradeLab vers les symboles Yahoo Finance.
+const YAHOO_SYMBOLS = {
+  btc: 'BTC-USD',
+  eth: 'ETH-USD',
+  sol: 'SOL-USD',
+  xrp: 'XRP-USD',
+  ada: 'ADA-USD',
+  doge: 'DOGE-USD',
+  ltc: 'LTC-USD',
+  link: 'LINK-USD',
+  aapl: 'AAPL',
+  msft: 'MSFT',
+  nvda: 'NVDA',
+  amzn: 'AMZN',
+  tsla: 'TSLA',
+  spy: 'SPY',
+  qqq: 'QQQ',
+  voo: 'VOO',
+  urth: 'URTH',
+  'eur-usd': 'EURUSD=X',
+  'gbp-usd': 'GBPUSD=X',
+  'usd-jpy': 'USDJPY=X',
+  'usd-chf': 'USDCHF=X',
+  'aud-usd': 'AUDUSD=X',
+  'usd-cad': 'USDCAD=X',
+  'eur-gbp': 'EURGBP=X',
+  spx: '^GSPC',
+  ndx: '^IXIC',
+  cac: '^FCHI',
+  dax: '^GDAXI',
+  dji: '^DJI',
+  'xau-usd': 'GC=F',
+  'xag-usd': 'SI=F',
+  'wti-usd': 'CL=F',
+  'ng-usd': 'NG=F',
+  'xpt-usd': 'PL=F',
+};
+
+const YAHOO_RANGE_CONFIG = {
+  '1D': { range: '1d', interval: '5m' },
+  '1W': { range: '5d', interval: '30m' },
+  '1M': { range: '1mo', interval: '1d' },
+  '1Y': { range: '1y', interval: '1d' },
+  '5Y': { range: '5y', interval: '1wk' },
+};
+
+const YAHOO_BASE = String(process.env.YAHOO_FINANCE_BASE_URL ?? 'https://query1.finance.yahoo.com').replace(/\/+$/, '');
+const YAHOO_HEADERS = {
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  Accept: 'application/json,text/plain,*/*',
+  'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.7',
+};
+
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
   res.statusCode = status;
@@ -31,7 +86,7 @@ function mapHttpError(status, context = 'quote') {
   if (status === 429) {
     return {
       code: 'quota_exceeded',
-      message: 'Quota du fournisseur atteint. Réessayez dans une minute ou utilisez le mode démonstration.',
+      message: 'Quota du fournisseur atteint. Réessayez dans une minute.',
     };
   }
   if (status === 401 || status === 403) {
@@ -116,6 +171,7 @@ function normalizeQuote(asset, data, nowMs, realtime) {
     source: 'Twelve Data',
     collectedAt: new Date(nowMs).toISOString(),
     quoteTime,
+    freshnessBasis: realtime ? undefined : 'collected',
     mode: realtime ? 'realtime' : 'delayed',
     isDemo: false,
     change: computedChange,
@@ -128,6 +184,95 @@ function normalizeQuote(asset, data, nowMs, realtime) {
   };
 }
 
+async function fetchYahooChart(symbol, range, interval) {
+  const url = new URL(`${YAHOO_BASE}/v8/finance/chart/${encodeURIComponent(symbol)}`);
+  url.searchParams.set('range', range);
+  url.searchParams.set('interval', interval);
+  url.searchParams.set('includePrePost', 'false');
+  let response;
+  try {
+    response = await fetch(url, { headers: YAHOO_HEADERS, signal: AbortSignal.timeout(9000) });
+  } catch {
+    return { ok: false, status: 0, data: null };
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+  return { ok: response.ok, status: response.status, data };
+}
+
+function yahooResult(data) {
+  if (!data || typeof data !== 'object') return null;
+  const chart = data.chart;
+  if (!chart || !Array.isArray(chart.result) || chart.result.length === 0) return null;
+  return chart.result[0] ?? null;
+}
+
+function normalizeYahooQuote(asset, data, nowMs) {
+  const result = yahooResult(data);
+  const meta = result?.meta;
+  if (!meta) return null;
+  const price = toNumber(meta.regularMarketPrice ?? meta.postMarketPrice ?? meta.previousClose);
+  if (price === null || price <= 0) return null;
+
+  const previousClose = toNumber(meta.chartPreviousClose ?? meta.previousClose);
+  const change = previousClose && previousClose > 0 ? price - previousClose : null;
+  const changePercent = change !== null && previousClose ? (change / previousClose) * 100 : null;
+  const quoteMs = toNumber(meta.regularMarketTime) ? Number(meta.regularMarketTime) * 1000 : nowMs;
+  const currency = typeof meta.currency === 'string' && meta.currency.length === 3 ? meta.currency : asset.currency;
+
+  const timestamps = Array.isArray(result.timestamp) ? result.timestamp : [];
+  const closes = result?.indicators?.quote?.[0]?.close;
+  const intraday = [];
+  if (Array.isArray(closes)) {
+    for (let i = 0; i < closes.length; i += 1) {
+      const close = toNumber(closes[i]);
+      if (close !== null && close > 0) intraday.push(close);
+    }
+  }
+  const openSeries = result?.indicators?.quote?.[0]?.open;
+  const firstOpen = Array.isArray(openSeries) ? toNumber(openSeries.find((value) => toNumber(value) !== null)) : null;
+
+  return {
+    assetId: asset.id,
+    price,
+    currency,
+    symbol: asset.symbol,
+    source: 'Yahoo Finance',
+    collectedAt: new Date(nowMs).toISOString(),
+    quoteTime: new Date(Number.isFinite(quoteMs) ? quoteMs : nowMs).toISOString(),
+    freshnessBasis: 'collected',
+    mode: 'delayed',
+    isDemo: false,
+    change,
+    changePercent,
+    previousClose,
+    open: firstOpen ?? previousClose,
+    dayHigh: toNumber(meta.regularMarketDayHigh),
+    dayLow: toNumber(meta.regularMarketDayLow),
+    sparkline: intraday.length >= 2 ? intraday : previousClose ? [previousClose, price] : undefined,
+  };
+}
+
+function yahooHistoryPoints(data) {
+  const result = yahooResult(data);
+  if (!result) return [];
+  const timestamps = Array.isArray(result.timestamp) ? result.timestamp : [];
+  const closes = result?.indicators?.quote?.[0]?.close;
+  if (!Array.isArray(closes)) return [];
+  const points = [];
+  for (let i = 0; i < timestamps.length; i += 1) {
+    const time = toNumber(timestamps[i]);
+    const close = toNumber(closes[i]);
+    if (time === null || close === null || close <= 0) continue;
+    points.push({ time: time * 1000, close });
+  }
+  return points.sort((a, b) => a.time - b.time);
+}
+
 /**
  * Crée le gestionnaire HTTP du proxy de marché.
  * @param {Record<string, string | undefined>} env
@@ -136,7 +281,10 @@ export function createMarketApiHandler(env = process.env) {
   const apiKey = String(env.TWELVE_DATA_API_KEY ?? '').trim();
   const realtime = String(env.TWELVE_DATA_REALTIME ?? '').toLowerCase() === 'true';
   const baseUrl = String(env.TWELVE_DATA_BASE_URL ?? 'https://api.twelvedata.com').replace(/\/+$/, '');
-  const mode = realtime ? 'realtime' : 'delayed';
+  const useTwelveData = Boolean(apiKey);
+  const provider = useTwelveData ? 'twelvedata' : 'yahoo';
+  const mode = useTwelveData && realtime ? 'realtime' : 'delayed';
+  const sourceLabel = useTwelveData ? 'Twelve Data' : 'Yahoo Finance';
 
   /** @type {Map<string, { expiresAt: number, quote?: unknown, error?: { code: string, message: string } }>} */
   const quoteCache = new Map();
@@ -164,14 +312,145 @@ export function createMarketApiHandler(env = process.env) {
     return { ok: response.ok, status: response.status, data };
   }
 
-  async function handleQuotes(url, res) {
-    if (!apiKey) {
-      sendJson(res, 503, {
-        error: 'not_configured',
-        message: 'Aucun fournisseur de marché configuré côté serveur (TWELVE_DATA_API_KEY manquant).',
-      });
+  // ── Source par défaut : Yahoo Finance (cotations réelles, sans clé) ────────
+
+  async function handleYahooQuotes(pending, quotes, errors, nowMs) {
+    let cursor = 0;
+    let networkFailures = 0;
+    const worker = async () => {
+      while (cursor < pending.length) {
+        const asset = pending[cursor];
+        cursor += 1;
+        const symbol = YAHOO_SYMBOLS[asset.id];
+        if (!symbol) {
+          const mapped = { code: 'not_covered', message: 'Instrument non couvert par la source de marché.' };
+          errors[asset.id] = mapped;
+          quoteCache.set(asset.id, { expiresAt: nowMs + ERROR_CACHE_TTL_MS, error: mapped });
+          continue;
+        }
+        const result = await fetchYahooChart(symbol, '1d', '5m');
+        if (!result.ok || !result.data) {
+          const mapped =
+            result.status === 0
+              ? { code: 'network_error', message: 'La source de cotations ne répond pas. Réessayez plus tard.' }
+              : mapHttpError(result.status, 'quote');
+          if (result.status === 0) networkFailures += 1;
+          errors[asset.id] = mapped;
+          quoteCache.set(asset.id, { expiresAt: nowMs + ERROR_CACHE_TTL_MS, error: mapped });
+          continue;
+        }
+        const quote = normalizeYahooQuote(asset, result.data, nowMs);
+        if (!quote) {
+          const mapped = { code: 'invalid_data', message: 'Cotation invalide reçue de la source de marché.' };
+          errors[asset.id] = mapped;
+          quoteCache.set(asset.id, { expiresAt: nowMs + ERROR_CACHE_TTL_MS, error: mapped });
+          continue;
+        }
+        quotes[asset.id] = quote;
+        quoteCache.set(asset.id, { expiresAt: nowMs + QUOTE_CACHE_TTL_MS, quote });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, pending.length) }, () => worker()));
+    return networkFailures;
+  }
+
+  async function handleYahooQuoteRequest(ids, res, nowMs) {
+    const quotes = {};
+    const errors = {};
+    const pending = [];
+
+    for (const id of ids) {
+      const asset = ASSET_MAP.get(id);
+      if (!asset) {
+        errors[id] = { code: 'unknown_asset', message: 'Actif inconnu dans le catalogue.' };
+        continue;
+      }
+      const cached = quoteCache.get(id);
+      if (cached && cached.expiresAt > nowMs) {
+        if (cached.quote) quotes[id] = cached.quote;
+        else if (cached.error) errors[id] = cached.error;
+        continue;
+      }
+      pending.push(asset);
+    }
+
+    let networkFailures = 0;
+    if (pending.length > 0) {
+      networkFailures = await handleYahooQuotes(pending, quotes, errors, nowMs);
+    }
+
+    const allFailedByNetwork =
+      pending.length > 0 && Object.keys(quotes).length === 0 && networkFailures === pending.length;
+
+    sendJson(res, 200, {
+      quotes,
+      errors,
+      fetchedAt: new Date(nowMs).toISOString(),
+      source: sourceLabel,
+      mode,
+      providerError: allFailedByNetwork
+        ? {
+            code: 'network_error',
+            message: 'Impossible de joindre Yahoo Finance pour le moment. Réessayez dans un instant.',
+          }
+        : null,
+    });
+  }
+
+  async function handleYahooHistory(asset, range, res, nowMs) {
+    const config = YAHOO_RANGE_CONFIG[range];
+    const symbol = YAHOO_SYMBOLS[asset.id];
+    if (!symbol) {
+      sendJson(res, 404, { error: 'not_covered', message: 'Instrument non couvert par la source de marché.' });
       return;
     }
+    const cacheKey = `${asset.id}:${range}`;
+    const cached = historyCache.get(cacheKey);
+    if (cached && cached.expiresAt > nowMs) {
+      if (cached.history) {
+        sendJson(res, 200, { history: cached.history });
+      } else {
+        sendJson(res, 502, { error: cached.error?.code ?? 'provider_error', message: cached.error?.message ?? 'Erreur fournisseur.' });
+      }
+      return;
+    }
+
+    const result = await fetchYahooChart(symbol, config.range, config.interval);
+    if (!result.ok || !result.data) {
+      const mapped =
+        result.status === 0
+          ? { code: 'network_error', message: 'La source de cotations ne répond pas. Réessayez plus tard.' }
+          : mapHttpError(result.status, 'history');
+      historyCache.set(cacheKey, { expiresAt: nowMs + ERROR_CACHE_TTL_MS, error: mapped });
+      sendJson(res, 502, { error: mapped.code, message: mapped.message });
+      return;
+    }
+
+    const points = yahooHistoryPoints(result.data);
+    if (points.length === 0) {
+      const mapped = { code: 'empty_history', message: 'Aucune donnée historique disponible pour cet intervalle.' };
+      historyCache.set(cacheKey, { expiresAt: nowMs + ERROR_CACHE_TTL_MS, error: mapped });
+      sendJson(res, 502, { error: mapped.code, message: mapped.message });
+      return;
+    }
+
+    const history = {
+      assetId: asset.id,
+      range,
+      points,
+      source: sourceLabel,
+      isDemo: false,
+      mode: 'delayed',
+      currency: asset.currency,
+      collectedAt: new Date(nowMs).toISOString(),
+    };
+    historyCache.set(cacheKey, { expiresAt: nowMs + HISTORY_CACHE_TTL_MS, history });
+    sendJson(res, 200, { history });
+  }
+
+  // ── Twelve Data (utilisé si une clé API est fournie) ───────────────────────
+
+  async function handleQuotes(url, res) {
     const ids = [
       ...new Set(
         String(url.searchParams.get('ids') ?? '')
@@ -186,6 +465,11 @@ export function createMarketApiHandler(env = process.env) {
     }
 
     const nowMs = Date.now();
+    if (!useTwelveData) {
+      await handleYahooQuoteRequest(ids, res, nowMs);
+      return;
+    }
+
     const quotes = {};
     const errors = {};
     const pending = [];
@@ -212,7 +496,7 @@ export function createMarketApiHandler(env = process.env) {
       if (!result.ok || !result.data) {
         providerError =
           result.status === 0
-            ? { code: 'network_error', message: 'Le fournisseur de cotations ne répond pas. Réessayez plus tard ou utilisez le mode démonstration.' }
+            ? { code: 'network_error', message: 'Le fournisseur de cotations ne répond pas. Réessayez plus tard.' }
             : mapHttpError(result.status, 'quote');
         for (const asset of pending) {
           errors[asset.id] = providerError;
@@ -231,12 +515,7 @@ export function createMarketApiHandler(env = process.env) {
           const single = pending.length === 1;
           for (const asset of pending) {
             const symbol = asset.providerSymbol;
-            let entry;
-            if (single) {
-              entry = data;
-            } else {
-              entry = data[symbol] ?? data[asset.id];
-            }
+            const entry = single ? data : data[symbol] ?? data[asset.id];
             if (!entry || entry.status === 'error' || entry.code) {
               const mapped = entry ? mapProviderMessage(entry) : mapHttpError(404);
               errors[asset.id] = mapped;
@@ -261,20 +540,13 @@ export function createMarketApiHandler(env = process.env) {
       quotes,
       errors,
       fetchedAt: new Date(nowMs).toISOString(),
-      source: 'Twelve Data',
+      source: sourceLabel,
       mode,
       providerError,
     });
   }
 
   async function handleHistory(url, res) {
-    if (!apiKey) {
-      sendJson(res, 503, {
-        error: 'not_configured',
-        message: 'Aucun fournisseur de marché configuré côté serveur (TWELVE_DATA_API_KEY manquant).',
-      });
-      return;
-    }
     const id = String(url.searchParams.get('id') ?? '').trim();
     const range = String(url.searchParams.get('range') ?? '').trim();
     const asset = ASSET_MAP.get(id);
@@ -289,6 +561,11 @@ export function createMarketApiHandler(env = process.env) {
     }
 
     const nowMs = Date.now();
+    if (!useTwelveData) {
+      await handleYahooHistory(asset, range, res, nowMs);
+      return;
+    }
+
     const cacheKey = `${id}:${range}`;
     const cached = historyCache.get(cacheKey);
     if (cached && cached.expiresAt > nowMs) {
@@ -311,7 +588,7 @@ export function createMarketApiHandler(env = process.env) {
     if (!result.ok || !result.data || result.data.status === 'error' || result.data.code) {
       const mapped =
         result.status === 0
-          ? { code: 'network_error', message: 'Le fournisseur de cotations ne répond pas. Réessayez plus tard ou utilisez le mode démonstration.' }
+          ? { code: 'network_error', message: 'Le fournisseur de cotations ne répond pas. Réessayez plus tard.' }
           : result.data && (result.data.status === 'error' || result.data.code)
             ? mapProviderMessage(result.data)
             : mapHttpError(result.status, 'history');
@@ -344,7 +621,7 @@ export function createMarketApiHandler(env = process.env) {
       assetId: asset.id,
       range,
       points,
-      source: 'Twelve Data',
+      source: sourceLabel,
       isDemo: false,
       mode,
       currency: asset.currency,
@@ -366,15 +643,16 @@ export function createMarketApiHandler(env = process.env) {
       if (pathname === '/health') {
         sendJson(res, 200, {
           ok: true,
-          provider: 'twelvedata',
-          configured: Boolean(apiKey),
-          status: apiKey ? 'ready' : 'unconfigured',
+          provider,
+          configured: true,
+          status: 'ready',
           mode,
-          realtime,
+          realtime: mode === 'realtime',
           cacheTtlSeconds: QUOTE_CACHE_TTL_MS / 1000,
-          message: apiKey
+          source: sourceLabel,
+          message: useTwelveData
             ? `Proxy Twelve Data prêt (cotations présentées comme « ${realtime ? 'temps réel' : 'différé'} »).`
-            : 'Aucune clé fournisseur côté serveur : le mode démonstration est utilisé.',
+            : 'Cotations réelles Yahoo Finance via le proxy TradeLab (différées, sans clé API).',
         });
         return;
       }

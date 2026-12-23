@@ -3,7 +3,7 @@ import { ASSET_MAP } from '../data/assets';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
 import { useMarketData } from '../services/market/MarketDataContext';
-import { evaluateRiskTriggers } from '../domain/trading';
+import { evaluateRiskTriggers, quoteMetaFromQuote } from '../domain/trading';
 import { formatPrice, formatQuantity, formatSignedMoney } from '../domain/format';
 
 /**
@@ -34,13 +34,7 @@ export function RiskMonitor() {
         price: String(trigger.quote.price),
         quoteCurrency: asset.currency,
         conversionRate: trigger.conversionRate,
-        quote: {
-          source: trigger.quote.source,
-          collectedAt: trigger.quote.collectedAt,
-          quoteTime: trigger.quote.quoteTime,
-          mode: trigger.quote.mode,
-          isDemo: trigger.quote.isDemo,
-        },
+        quote: quoteMetaFromQuote(trigger.quote),
         reason: trigger.trigger,
       });
 

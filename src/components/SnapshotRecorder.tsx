@@ -8,10 +8,11 @@ const OPENING_MIN_GAP_MS = 20 * 60 * 1000;
 
 /**
  * Enregistre automatiquement la valeur du portefeuille :
- * - après chaque nouvelle opération ;
- * - à l'ouverture de l'application (si un portefeuille est investi) ;
- * - toutes les 10 minutes tant que des positions sont ouvertes.
- * Aucun relevé n'est fait si la valorisation est incomplète ou basée sur des données périmées.
+ * - après chaque nouvelle opération (y compris une vente totale, portefeuille alors 100 % liquidités) ;
+ * - à l'ouverture de l'application ;
+ * - toutes les 10 minutes.
+ * Aucun relevé n'est fait si la valorisation est incomplète, basée sur des données périmées
+ * ou si une cotation manque pour une position ouverte.
  */
 export function SnapshotRecorder() {
   const { data, actions, hydrated } = useApp();
@@ -26,7 +27,7 @@ export function SnapshotRecorder() {
   const recordIfComplete = (note: string) => {
     const current = dataRef.current;
     if (recordingRef.current) return;
-    if (current.positions.length === 0) return;
+    // Un relevé est aussi enregistré après la vente totale d'une position (portefeuille 100 % liquidités).
     const view = valuePortfolio(current, quotesRef.current, Date.now());
     if (!view.complete || view.hasStaleData) return;
     recordingRef.current = true;
@@ -57,7 +58,6 @@ export function SnapshotRecorder() {
     if (!hydrated || !ready) return;
     const maybeRecord = (note: string, minGapMs: number) => {
       const current = dataRef.current;
-      if (current.positions.length === 0) return;
       const last = current.snapshots[current.snapshots.length - 1];
       const lastTime = last ? Date.parse(last.timestamp) : 0;
       if (Number.isFinite(lastTime) && Date.now() - lastTime < minGapMs) return;

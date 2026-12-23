@@ -487,7 +487,7 @@ export function SettingsPage({ section }: { section: string | null }) {
                 value={data.settings.marketDataMode}
                 onChange={(value) => {
                   actions.updateSettings({ marketDataMode: value });
-                  showToast(value === 'demo' ? 'Mode démonstration forcé activé.' : 'Source automatique : API si disponible, sinon démonstration.', 'success');
+                  showToast(value === 'demo' ? 'Mode démonstration forcé activé.' : 'Source automatique : cotations réelles si disponibles, sinon démonstration.', 'success');
                 }}
                 options={[
                   { value: 'auto', label: 'Automatique' },
@@ -495,7 +495,7 @@ export function SettingsPage({ section }: { section: string | null }) {
                 ]}
               />
               <p className="field__hint">
-                « Automatique » utilise le proxy de marché côté serveur s’il est configuré et disponible, sinon bascule sur le moteur de démonstration local. Les données de démonstration portent toujours la mention « DONNÉES SIMULÉES ».
+                « Automatique » interroge d’abord le proxy de marché du serveur (Yahoo Finance par défaut, Twelve Data si une clé est configurée). S’il est injoignable, l’application tente un accès direct (Yahoo Finance, Binance pour la crypto, ExchangeRate-API pour le Forex), puis bascule sur le moteur de démonstration local. Les données de démonstration portent toujours la mention « DONNÉES SIMULÉES ».
               </p>
             </div>
           </Card>

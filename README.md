@@ -2,7 +2,7 @@
 
 **Apprendre le trading, s'entraîner avec un portefeuille virtuel et suivre sa progression.**
 
-TradeLab est une application pédagogique de trading simulé, installable (PWA Android / Windows / macOS et application Android via Capacitor). Elle fonctionne **entièrement en local**, sans compte obligatoire, sans courtier et sans API payante indispensable.
+TradeLab est une application pédagogique de trading simulé, installable (PWA Android / Windows / macOS et application Android via Capacitor). Elle fonctionne **entièrement en local**, sans compte obligatoire, sans courtier et **sans clé API** : les cotations réelles sont fournies par Yahoo Finance via le proxy intégré.
 
 > ⚠️ **Avertissement** — TradeLab est un outil pédagogique de simulation. Les opérations sont fictives et ne constituent pas des transactions réelles ni des conseils financiers. Les résultats simulés ne préjugent pas des résultats obtenus sur les marchés.
 
@@ -12,7 +12,7 @@ TradeLab est une application pédagogique de trading simulé, installable (PWA A
 
 - [Fonctionnalités](#fonctionnalités)
 - [Démarrage rapide](#démarrage-rapide)
-- [Cotations : mode démonstration et API réelle](#cotations--mode-démonstration-et-api-réelle)
+- [Cotations : données réelles par défaut](#cotations--données-réelles-par-défaut)
 - [Synchronisation cloud facultative (Supabase)](#synchronisation-cloud-facultative-supabase)
 - [PWA, hors ligne et installation](#pwa-hors-ligne-et-installation)
 - [Application Android (Capacitor)](#application-android-capacitor)
@@ -33,11 +33,11 @@ TradeLab est une application pédagogique de trading simulé, installable (PWA A
 | **Markets** | 34 instruments répartis en 5 classes (cryptomonnaies, actions & ETF, Forex, indices, matières premières). Recherche, filtres, tri, favoris, fiche détaillée avec graphique multi-intervalles, source, horodatage et fraîcheur. |
 | **Simulator** | Portefeuille virtuel, achat et vente au comptant (positions longues uniquement), frais simulés de 0,10 %, conversion de devise, stop-loss / take-profit, vente partielle, confirmation et reçu, erreurs explicatives. |
 | **Journal** | Historique filtrable, statistiques expliquées (taux de réussite, gain/perte moyen, ratio, frais cumulés…), fiche détaillée avec annotations, commentaires, capture d'écran, export CSV. |
-| **Academy** | 25 leçons (5 modules), quiz corrigés, exercices interactifs, badges pédagogiques, progression persistante. |
+| **Academy** | Parcours ludique façon Duolingo : 25 leçons (5 modules) en unités colorées et chemin en zigzag, lecteur de leçon immersif (étapes courtes, une question à la fois, correction immédiate, mascotte animée, confettis), quiz notés sur 75 %, badges et progression persistante. Questions centrées sur le trading. |
 | **TradeCoach** | Assistant pédagogique 100 % local : 37 fiches de connaissances, 69 termes de glossaire, refus des signaux et prédictions, analyse des opérations du journal, réponses adaptées au niveau. |
 | **Paramètres** | Profil, devise, thème clair/sombre/auto, 8 accents + couleur personnalisée, animations, export/import JSON, export CSV, réinitialisations confirmées, synchronisation, à propos. |
 
-**Design** : Material You / M3 Expressive, palette OKLCH générée localement, thèmes clair/sombre/auto, animations `motion` avec respect de `prefers-reduced-motion`, responsive 360 → 1440 px (barre inférieure sur mobile, rail latéral à partir de 768 px).
+**Design** : Material You / M3 Expressive avec accent violet par défaut (`#6750A4`, 9 accents + couleur libre), surfaces tonales et fond ambiant, thèmes clair/sombre/auto. **Navigation flottante** : pilule inférieure translucide sur mobile, rail latéral flottant à partir de 768 px, barre supérieure en pilule, indicateur actif animé (`layoutId`), icônes qui rebondissent, ripple sur les boutons, transitions d'onglets, chiffres animés avec flash hausse/baisse, courbes tracées progressivement, sparklines animées, graphiques Recharts animés (désactivés en mode réduit). Responsive 360 → 1440 px, `prefers-reduced-motion` et réglage « animations réduites » respectés.
 
 ---
 
@@ -56,33 +56,34 @@ npm run dev       # http://127.0.0.1:5173 (PWA + proxy marché local)
 | `npm run build` | Vérification TypeScript puis build de production dans `dist/`. |
 | `npm start` | Serveur Node de production : sert `dist/` et le proxy `/api/market`. |
 | `npm test` | Tests unitaires Vitest (moteur de trading et TradeCoach). |
-| `npm run icons` | Régénère les icônes PWA dans `public/icons/` (sharp). |
+| `npm run icons` | Régénère les icônes PWA (`public/icons/`) et les ressources Android (icônes, splash) avec sharp. |
 | `npm run android:sync` | Build web puis copie dans le projet Android. |
 | `npm run android:build` | Compile l'APK de debug avec Gradle. |
 
-Copiez `.env.example` en `.env` uniquement si vous souhaitez activer les services facultatifs. **Sans `.env`, TradeLab fonctionne à 100 % en mode démonstration local.**
+Copiez `.env.example` en `.env` uniquement si vous souhaitez activer les services facultatifs (Twelve Data, Supabase, proxy distant). **Sans `.env`, `npm run dev` et `npm start` fournissent déjà de vraies cotations de marché.**
 
 ---
 
-## Cotations : mode démonstration et API réelle
+## Cotations : données réelles par défaut
 
 L'application est indépendante du fournisseur grâce à une couche `MarketProvider` :
 
-- **Mode démonstration (par défaut)** — cours déterministes générés localement, toujours accompagnés de la mention permanente **DONNÉES SIMULÉES** et de la source « Moteur de démonstration TradeLab ». Aucun cours fictif n'est présenté comme réel.
-- **Mode API (Twelve Data, facultatif)** — via le proxy serveur `/api/market`. La clé n'est **jamais** exposée au navigateur.
+- **Cotations réelles Yahoo Finance (par défaut, sans clé)** — le proxy serveur `/api/market` interroge Yahoo Finance côté serveur (en-tête navigateur requis par Yahoo, jamais exposé au navigateur) pour les 34 instruments : actions et ETF, crypto, Forex, indices et matières premières. La barre supérieure affiche « RÉEL » et les pages « Cotations réelles ». Les cours sont marqués **Différé** avec l'heure de marché (`quoteTime`), l'heure de collecte et la source « Yahoo Finance ».
+- **Mode API Twelve Data (facultatif)** — si `TWELVE_DATA_API_KEY` est définie dans `.env`, Twelve Data remplace Yahoo Finance. La clé reste côté serveur.
+- **Mode démonstration** — uniquement si vous le forcez dans **Paramètres → Données de marché**, ou si aucune source n'est joignable. Les cours simulés portent toujours la mention **DONNÉES SIMULÉES**.
 
 ```dotenv
-# .env (côté serveur uniquement)
-TWELVE_DATA_API_KEY=votre_cle
-TWELVE_DATA_REALTIME=false   # true uniquement si votre offre autorise le temps réel
+# .env (côté serveur uniquement, facultatif)
+TWELVE_DATA_API_KEY=votre_cle          # vide = Yahoo Finance (par défaut)
+TWELVE_DATA_REALTIME=false             # true uniquement si votre offre Twelve Data autorise le temps réel
 ```
 
-- Le proxy (`server/market-api.mjs`) est branché sur `npm run dev` et `npm start`.
-- Les cotations API sont marquées **Différé** par défaut (ou **Temps réel** si `TWELVE_DATA_REALTIME=true`), avec horodatage et état de fraîcheur ; une cotation périmée ou indisponible est signalée explicitement, sans invention de prix.
-- Si l'API est absente, en erreur ou hors ligne, l'application bascule sur le mode démonstration ou affiche l'indisponibilité.
-- `VITE_MARKET_API_URL` permet de pointer vers un proxy distant (ex. hébergement serverless).
+- Routes du proxy : `/api/market/health`, `/api/market/quotes?ids=aapl,btc,…`, `/api/market/history?id=aapl&range=1M`. Cache court (45 s pour les cours, 5 min pour l'historique), lots de 8 actifs, délai maximal de 9 s par appel.
+- **Fraîcheur** : une cotation différée (Yahoo, FX quotidien) reste utilisable après la clôture tant qu'elle a été collectée récemment auprès du fournisseur ; l'heure du dernier échange réel reste affichée. Une cotation vraiment indisponible est signalée sans invention de prix.
+- **Accès direct sans proxy** (APK ou site statique) : l'APK active `CapacitorHttp` pour interroger Yahoo Finance directement ; si Yahoo est injoignable (CORS), repli sur Binance (crypto, temps réel) et ExchangeRate-API (Forex quotidien). Les actions, indices et matières premières demandent alors le proxy serveur ou un accès direct autorisé.
+- `VITE_MARKET_API_URL` permet de pointer vers un proxy distant (ex. hébergement serverless) avant `npm run build` / `npm run android:sync`.
 
-> Les quotas et la couverture exacte des instruments dépendent de votre offre Twelve Data. TradeLab n'invente aucun symbole : un actif non couvert affiche « Cotation indisponible ».
+> TradeLab n'invente aucun symbole : un actif non couvert affiche « Cotation indisponible ». Les cotations Yahoo Finance sont différées et fournies à titre informatif ; elles peuvent être indisponibles si Yahoo limite les requêtes.
 
 ---
 
@@ -130,7 +131,7 @@ npm run android:build
 
 Les releases GitHub joignent un APK de debug (`TradeLab-<version>-debug.apk`) à chaque version importante. C'est un APK **de test**, non signé pour le Play Store : Android demandera d'autoriser l'installation depuis une source inconnue.
 
-> La PWA et le projet Android embarqué fonctionnent sans clé API (mode démonstration). Pour utiliser le proxy de marché en direct dans l'APK, configurez `VITE_MARKET_API_URL` vers un proxy HTTPS distant avant `npm run android:sync`.
+> Dans l'APK, `CapacitorHttp` (client HTTP natif) est activé dans `capacitor.config.ts` pour permettre à l'application d'interroger Yahoo Finance sans blocage CORS, avec repli crypto/FX (Binance, ExchangeRate-API). Pour garantir tous les actifs, vous pouvez aussi définir `VITE_MARKET_API_URL` vers un proxy HTTPS distant avant `npm run android:sync`.
 
 ---
 
@@ -139,8 +140,8 @@ Les releases GitHub joignent un APK de debug (`TradeLab-<version>-debug.apk`) à
 ```text
 TradeLab/
 ├─ public/                  favicon, offline.html, icônes PWA
-├─ scripts/                 generate-icons.mjs (sharp)
-├─ server/                  serveur de production + proxy marché Twelve Data
+├─ scripts/                 generate-icons.mjs, generate-android-assets.mjs (sharp)
+├─ server/                  serveur de production + proxy marché (Yahoo Finance, Twelve Data facultatif)
 ├─ shared/assets.json       catalogue d'actifs partagé
 ├─ supabase/schema.sql      table + RLS de synchronisation
 ├─ src/
@@ -153,7 +154,7 @@ TradeLab/
 │  ├─ services/             IndexedDB (idb), export/import, Supabase, marché (démo + live),
 │  │                        coach (moteur + base de connaissances)
 │  ├─ state/                AppContext (données/actions), UIContext (toasts, ticket, réseau)
-│  ├─ styles/               base.css, shell.css, pages.css, learn.css
+│  ├─ styles/               base.css, shell.css, pages.css, learn.css, expressive.css (refonte M3), duo.css (Academy)
 │  ├─ theme/scheme.ts       palettes OKLCH Material 3 (clair/sombre, accents)
 │  ├─ App.tsx, router.ts, main.tsx
 ├─ capacitor.config.ts
@@ -176,7 +177,7 @@ Le routeur est basé sur le hash (`#/home`, `#/markets`, `#/asset/:id`, `#/simul
 
 ```bash
 npm test
-# src/domain/trading.test.ts     25 tests — achat, vente, frais, conversion, SL/TP, erreurs
+# src/domain/trading.test.ts     26 tests — achat, vente, frais, conversion, SL/TP, erreurs
 # src/services/coach/coachEngine.test.ts  13 tests — réponses, refus, analyse contextuelle
 ```
 
@@ -194,7 +195,8 @@ npm test
 ## Limites connues
 
 - **Simulation** : uniquement au comptant, positions longues, pour les actions, ETF et cryptomonnaies. Le Forex, les indices et les matières premières sont **suivis mais non simulables** dans cette version (aucun levier, CFD ou multiplicateur inventé).
-- **Cours live Twelve Data** et **synchronisation Supabase** nécessitent vos propres identifiants ; sans eux, ils ne sont pas activables. Ils n'ont pas été validés contre un compte réel dans ce dépôt.
+- **Cotations Yahoo Finance** : réelles mais **différées** (non temps réel), sans garantie de disponibilité (limitation de débit possible côté Yahoo). Les cotations restent indicatives et ne servent qu'à la simulation pédagogique. Elles ont été vérifiées depuis le proxy sur les 5 classes d'actifs ; l'accès direct `CapacitorHttp` dans l'APK n'a pas pu être testé sur un appareil.
+- **Twelve Data** et **synchronisation Supabase** restent facultatifs et nécessitent vos propres identifiants ; ils n'ont pas été validés contre un compte réel dans ce dépôt.
 - **TradeCoach** est un moteur local à base de règles et de connaissances rédigées : il ne fait pas d'IA générative et refuse volontairement prédictions et signaux personnalisés.
 - L'APK publié dans les releases est un **build de debug** (non destiné au Play Store).
 - Les performances passées d'une simulation ne préjugent aucunement des résultats réels.

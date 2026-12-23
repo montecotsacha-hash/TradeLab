@@ -347,7 +347,7 @@ export function SimulatorPage() {
           <p className="page-heading__sub">Expérimentez achats et ventes fictifs au comptant, avec frais simulés de {FEE_RATE_PERCENT} et conversion de devise automatique.</p>
         </div>
         <div className="page-heading__actions">
-          {providerInfo.isDemo ? <DataBadge kind="simulated" label="DONNÉES SIMULÉES" title={providerInfo.detail} /> : <DataBadge kind="delayed" label="Cotations API" title={providerInfo.detail} />}
+          {providerInfo.isDemo ? <DataBadge kind="simulated" label="DONNÉES SIMULÉES" title={providerInfo.detail} /> : <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />}
           <Button variant="tonal" icon={RefreshCw} loading={refreshingSim || refreshing} onClick={() => void handleRefresh()}>
             Actualiser
           </Button>

@@ -10,6 +10,12 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
   },
+  plugins: {
+    // Le client HTTP natif permet à l'APK d'interroger directement Yahoo Finance (sans CORS).
+    CapacitorHttp: {
+      enabled: true,
+    },
+  },
 };
 
 export default config;

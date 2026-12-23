@@ -17,7 +17,7 @@ import { useMarketData } from '../services/market/MarketDataContext';
 import { findConversion, getRequiredFxPairIds } from '../domain/currency';
 import { getQuoteStatus } from '../domain/quotes';
 import { D, FEE_RATE_PERCENT, Decimal, trimDecimal } from '../domain/decimal';
-import { validateAndPreviewTrade, maxBuyQuantityForAsset, type TradeCommand, type TradeExecution } from '../domain/trading';
+import { validateAndPreviewTrade, maxBuyQuantityForAsset, quoteMetaFromQuote, type TradeCommand, type TradeExecution } from '../domain/trading';
 import {
   formatDateTime,
   formatFxRate,
@@ -228,13 +228,7 @@ function TicketForm({
         price: String(quote.price),
         quoteCurrency: asset.currency,
         conversionRate: conversion.rate,
-        quote: {
-          source: quote.source,
-          collectedAt: quote.collectedAt,
-          quoteTime: quote.quoteTime,
-          mode: quote.mode,
-          isDemo: quote.isDemo,
-        },
+        quote: quoteMetaFromQuote(quote),
         ...(side === 'buy'
           ? {
               stopLoss: stopLoss.trim() === '' ? null : stopLoss.trim(),

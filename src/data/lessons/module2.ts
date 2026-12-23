@@ -52,7 +52,7 @@ export const MODULE_2_LESSONS: Lesson[] = [
     quiz: [
       {
         id: 'q1',
-        question: "Que se passe-t-il sur le solde disponible lorsque vous achetez un actif dans le simulateur ?",
+        question: "Que se passe-t-il sur votre solde disponible lorsque vous achetez un actif ?",
         options: [
           { id: 'a', label: 'Il augmente du montant de l’achat' },
           { id: 'b', label: 'Il diminue du montant de l’achat et des frais' },
@@ -74,14 +74,14 @@ export const MODULE_2_LESSONS: Lesson[] = [
       },
       {
         id: 'q3',
-        question: "Quelles positions TradeLab simule-t-il dans cette première version ?",
+        question: "Qu'est-ce qu'une position longue au comptant ?",
         options: [
-          { id: 'a', label: 'Les positions longues au comptant sur actions, ETF et cryptomonnaies' },
-          { id: 'b', label: 'Les positions à découvert avec effet de levier sur le Forex' },
-          { id: 'c', label: 'Tous les produits dérivés' },
+          { id: 'a', label: 'Acheter l’actif puis le revendre plus tard, sans effet de levier' },
+          { id: 'b', label: 'Vendre un actif que l’on ne détient pas, avec un effet de levier' },
+          { id: 'c', label: 'Parier sur la baisse sans immobiliser de capital' },
         ],
         correctOptionId: 'a',
-        explanation: "Le simulateur se limite aux achats puis ventes au comptant sur les actifs compatibles. Les autres classes sont suivies uniquement.",
+        explanation: "Une position longue au comptant consiste à détenir l'actif acheté ; le résultat dépend de l'écart entre le prix de vente et le prix d'achat.",
       },
     ],
     summary: [
@@ -265,14 +265,14 @@ export const MODULE_2_LESSONS: Lesson[] = [
       },
       {
         id: 'q3',
-        question: "Dans le simulateur TradeLab, à quel prix une opération au marché est-elle exécutée ?",
+        question: "Lorsqu'un ordre au marché est exécuté, quel prix obtient-on réellement ?",
         options: [
-          { id: 'a', label: 'Au dernier cours disponible affiché avant validation' },
-          { id: 'b', label: 'Au prix moyen de la veille' },
-          { id: 'c', label: 'À un prix fixé par l’utilisateur sans vérification' },
+          { id: 'a', label: 'Le meilleur prix disponible au moment de l’exécution' },
+          { id: 'b', label: 'Le prix moyen de la veille' },
+          { id: 'c', label: 'Un prix fixé à l’avance par l’acheteur' },
         ],
         correctOptionId: 'a',
-        explanation: "Le simulateur exécute l'opération au prix de la cotation disponible, sous réserve qu'elle soit suffisamment fraîche.",
+        explanation: "Un ordre au marché est exécuté au meilleur prix disponible ; ce prix peut différer de celui affiché juste avant l'envoi si le marché bouge vite.",
       },
     ],
     summary: [

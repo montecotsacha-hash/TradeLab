@@ -110,7 +110,7 @@ export const MODULE_1_LESSONS: Lesson[] = [
         title: "Un registre partagé",
         body: [
           "Une blockchain est un registre informatique partagé entre de nombreux participants. Les transactions y sont regroupées en blocs liés les uns aux autres, ce qui rend leur modification difficile.",
-          "Le Bitcoin, créé en 2009, visait à permettre des transferts de valeur directs entre utilisateurs sans intermédiaire bancaire. D'autres réseaux, comme Ethereum, ajoutent la possibilité d'exécuter des programmes appelés contrats intelligents.",
+          "Le Bitcoin est une monnaie numérique décentralisée, conçue pour permettre des transferts de valeur directs entre utilisateurs sans intermédiaire bancaire. D'autres réseaux, comme Ethereum, ajoutent la possibilité d'exécuter des programmes appelés contrats intelligents.",
         ],
         illustration: "crypto",
         illustrationCaption: "Un réseau de nœuds partage un registre : chaque transaction est vérifiée par le réseau.",
@@ -453,20 +453,20 @@ export const MODULE_1_LESSONS: Lesson[] = [
       },
       {
         id: 'q3',
-        question: "Dans TradeLab, les matières premières sont-elles simulables à l'achat/vente dans cette version ?",
+        question: "Que prévoit un contrat à terme (future) sur une matière première ?",
         options: [
-          { id: 'a', label: 'Oui, avec un effet de levier intégré' },
-          { id: 'b', label: 'Non : elles sont disponibles pour le suivi uniquement' },
-          { id: 'c', label: 'Oui, mais seulement le pétrole' },
+          { id: 'a', label: 'Un accord standardisé d’achat ou de vente à une date et un prix fixés' },
+          { id: 'b', label: 'Un prêt bancaire remboursable à tout moment' },
+          { id: 'c', label: 'Une action donnant droit à un dividende' },
         ],
-        correctOptionId: 'b',
-        explanation: "TradeLab ne simule pas les contrats à terme, CFD ou matières premières dans cette version. Ces actifs restent consultables.",
+        correctOptionId: 'a',
+        explanation: "Le contrat à terme fixe dès aujourd'hui le prix et la date de livraison d'une matière première ; il sert à se couvrir ou à spéculer.",
       },
     ],
     summary: [
       "Une matière première est une ressource de base : métaux, énergie, produits agricoles.",
       "Son prix dépend de facteurs physiques, économiques et géopolitiques.",
-      "Dans TradeLab, ces actifs sont suivis mais pas simulés à l'achat/vente.",
+      "Les matières premières se négocient au comptant ou via des contrats à terme standardisés.",
     ],
     keyTerms: [
       { term: "Matière première", definition: "Ressource de base non transformée échangée sur les marchés mondiaux." },

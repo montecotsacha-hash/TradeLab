@@ -222,6 +222,12 @@ export interface MarketQuote {
   collectedAt: string;
   /** Heure de marché associée à la cotation. */
   quoteTime: string;
+  /**
+   * Base de calcul de la fraîcheur : l'heure de marché (par défaut) ou l'heure de collecte.
+   * Les cotations différées (Yahoo Finance, FX quotidien) restent utilisables après la clôture
+   * tant qu'elles ont été collectées récemment auprès du fournisseur.
+   */
+  freshnessBasis?: 'quote' | 'collected';
   mode: QuoteMode;
   isDemo: boolean;
   change?: number | null;
