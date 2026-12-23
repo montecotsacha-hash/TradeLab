@@ -37,8 +37,9 @@ import type { AssetCategory, LearningGoalId, ThemeMode, TradingLevel } from '../
 import { ASSET_CATEGORIES, CURRENCY_LABELS, SUPPORTED_CURRENCIES } from '../data/assets';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
-import { useNativeState, usePwaState } from '../hooks/useNativeState';
+import { useNativeState, usePwaState, useAppUpdateState } from '../hooks/useNativeState';
 import { applyPwaUpdate, checkForUpdate } from '../services/pwa';
+import { applyAppUpdate, checkForAppUpdate, getAppUpdateSnapshot } from '../services/appUpdate';
 import { getInstallInstructions, haptic, promptInstall, resetInstallBannerDismissal, setHapticsEnabled } from '../services/native';
 import {
   computeStoragePercent,
@@ -133,6 +134,7 @@ export function SettingsPage({ section }: { section: string | null }) {
   // Application (PWA installée, mises à jour, haptique)
   const native = useNativeState();
   const pwa = usePwaState();
+  const appUpdate = useAppUpdateState();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateMessage, setUpdateMessage] = useState<{ tone: 'info' | 'success' | 'warning' | 'error'; text: string } | null>(null);
   const [storage, setStorage] = useState<StorageStatus | null>(null);
@@ -347,14 +349,19 @@ export function SettingsPage({ section }: { section: string | null }) {
     setCheckingUpdate(true);
     setUpdateMessage(null);
     try {
-      const result = await checkForUpdate();
-      if (result === 'update') {
+      const pwaResult = await checkForUpdate();
+      const releaseResult = await checkForAppUpdate();
+      const releaseInfo = getAppUpdateSnapshot().info;
+      if (releaseResult === 'update' && releaseInfo) {
+        setUpdateMessage({ tone: 'success', text: `Nouvelle version ${releaseInfo.version} disponible. Mettez à jour sans quitter l’application.` });
+        showToast('Nouvelle version disponible.', 'success');
+      } else if (pwaResult === 'update') {
         setUpdateMessage({ tone: 'success', text: 'Une nouvelle version est prête. Redémarrez l’application pour l’installer.' });
         showToast('Mise à jour prête.', 'success');
-      } else if (result === 'current') {
+      } else if (pwaResult === 'current' && releaseResult === 'current') {
         setUpdateMessage({ tone: 'info', text: 'TradeLab est à jour.' });
         showToast('TradeLab est à jour.', 'success');
-      } else if (result === 'offline') {
+      } else if (pwaResult === 'offline' || releaseResult === 'offline') {
         setUpdateMessage({ tone: 'warning', text: 'Vérification impossible hors ligne. Réessayez une fois reconnecté.' });
       } else {
         setUpdateMessage({ tone: 'info', text: 'La vérification sera disponible une fois l’application installée ou le service worker actif (version publiée en HTTPS).' });
@@ -669,6 +676,20 @@ export function SettingsPage({ section }: { section: string | null }) {
                 </Button>
               ) : null}
             </div>
+            {appUpdate.available && appUpdate.info ? (
+              <div className="settings-app-update">
+                <Callout tone="success" title={`Nouvelle version ${appUpdate.info.version}`}>
+                  Mettez à jour TradeLab sans quitter l’application.
+                </Callout>
+                <Button variant="filled" icon={Download} onClick={() => void applyAppUpdate().then((outcome) => {
+                  if (outcome === 'downloading') showToast('Téléchargement lancé.', 'success');
+                  else if (outcome === 'opened') showToast('Page de téléchargement ouverte.', 'info');
+                  else showToast('Mise à jour indisponible.', 'info');
+                })}>
+                  Mettre à jour
+                </Button>
+              </div>
+            ) : null}
             {updateMessage ? <Callout tone={updateMessage.tone}>{updateMessage.text}</Callout> : null}
             <p className="field__hint">Les mises à jour sont aussi vérifiées automatiquement à chaque retour dans l’application.</p>
             <div className="settings-app-tools">

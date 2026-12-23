@@ -30,6 +30,7 @@ import { haptic, setHapticsEnabled } from './services/native';
 import { stepTab } from './services/gestures';
 import { syncAppBadge } from './services/device';
 import { PwaManager } from './components/PwaManager';
+import { AppUpdateManager } from './components/AppUpdateManager';
 import { PullRefreshIndicator } from './components/PullRefreshIndicator';
 import { OfflineBar } from './components/OfflineBar';
 import { OnboardingPage } from './pages/Onboarding';
@@ -649,6 +650,7 @@ function AppShell() {
 
       {/* Éléments globaux */}
       <PwaManager />
+      <AppUpdateManager />
       <RiskMonitor />
       <SnapshotRecorder />
       <TradeTicket />
