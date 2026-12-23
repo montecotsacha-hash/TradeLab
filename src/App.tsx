@@ -609,6 +609,7 @@ function AppShell() {
               type="button"
               className={cx('bottom-nav__item', active && 'is-active')}
               aria-current={active ? 'page' : undefined}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 haptic('tap');
                 navigate(`/${item.id}`);
@@ -617,13 +618,6 @@ function AppShell() {
               transition={{ type: 'spring', stiffness: 500, damping: 22 }}
             >
               <span className="bottom-nav__pill" aria-hidden>
-                {active ? (
-                  <motion.span
-                    layoutId="bottom-active-pill"
-                    className="nav-indicator"
-                    transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                  />
-                ) : null}
                 <motion.span
                   className="bottom-nav__icon"
                   animate={
