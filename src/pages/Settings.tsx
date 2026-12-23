@@ -13,6 +13,7 @@ import {
   FileJson,
   FileSpreadsheet,
   Code,
+  HardDrive,
   Info,
   LogOut,
   Mail,
@@ -22,6 +23,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -38,6 +40,14 @@ import { useUI } from '../state/UIContext';
 import { useNativeState, usePwaState } from '../hooks/useNativeState';
 import { applyPwaUpdate, checkForUpdate } from '../services/pwa';
 import { getInstallInstructions, haptic, promptInstall, resetInstallBannerDismissal, setHapticsEnabled } from '../services/native';
+import {
+  computeStoragePercent,
+  formatBytes,
+  getStorageStatus,
+  requestPersistentStorage,
+  shareApp,
+  type StorageStatus,
+} from '../services/device';
 import { APP_NAME, APP_REPO_URL, APP_VERSION, DISCLAIMER_TEXT } from '../state/defaults';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, parseHexColor } from '../theme/scheme';
 import { downloadBackup, downloadJournalCsv, validateBackupFile } from '../services/exportImport';
@@ -125,6 +135,19 @@ export function SettingsPage({ section }: { section: string | null }) {
   const pwa = usePwaState();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateMessage, setUpdateMessage] = useState<{ tone: 'info' | 'success' | 'warning' | 'error'; text: string } | null>(null);
+  const [storage, setStorage] = useState<StorageStatus | null>(null);
+  const [protectingStorage, setProtectingStorage] = useState(false);
+  const [sharing, setSharing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getStorageStatus().then((status) => {
+      if (!cancelled) setStorage(status);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!section) return;
@@ -348,6 +371,34 @@ export function SettingsPage({ section }: { section: string | null }) {
     showToast(enabled ? 'Retours haptiques activés.' : 'Retours haptiques désactivés.', 'success');
   };
 
+  const handleShareApp = async () => {
+    setSharing(true);
+    try {
+      const result = await shareApp(typeof window !== 'undefined' ? window.location.href : '');
+      if (result === 'copied') showToast('Lien TradeLab copié dans le presse-papiers.', 'success');
+      else if (result === 'cancelled') showToast('Partage annulé.', 'info');
+      else if (result === 'unavailable') showToast('Le partage n’est pas disponible sur cet appareil.', 'info');
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const handleProtectStorage = async () => {
+    setProtectingStorage(true);
+    try {
+      const granted = await requestPersistentStorage();
+      setStorage(await getStorageStatus());
+      showToast(
+        granted
+          ? 'Stockage local protégé contre l’effacement automatique.'
+          : 'Le navigateur n’a pas accordé la protection. Vos données restent enregistrées localement et exportables en JSON.',
+        granted ? 'success' : 'info',
+      );
+    } finally {
+      setProtectingStorage(false);
+    }
+  };
+
   const initialCapitalLabel = useMemo(() => formatMoney(data.portfolio.initialCapital, data.portfolio.currency), [data.portfolio.initialCapital, data.portfolio.currency]);
 
   if (!app.hydrated) return null;
@@ -563,6 +614,16 @@ export function SettingsPage({ section }: { section: string | null }) {
               <div><dt>Appareil détecté</dt><dd>{native.platform === 'android' ? 'Android' : native.platform === 'ios' ? 'iPhone / iPad' : 'Ordinateur'}</dd></div>
               <div><dt>Version</dt><dd>TradeLab {APP_VERSION}{pwa.needRefresh ? ' · mise à jour prête' : pwa.registered ? ' · à jour' : ''}</dd></div>
               <div><dt>Hors ligne</dt><dd>{pwa.offlineReady || pwa.registered ? 'Prêt à fonctionner sans réseau' : 'Préparation automatique après la première visite'}</dd></div>
+              <div>
+                <dt>Stockage local</dt>
+                <dd>
+                  {storage
+                    ? `${storage.persisted ? 'Protégé contre l’effacement' : storage.supported ? 'Géré par le navigateur' : 'Non disponible'}${
+                        storage.usageBytes !== null ? ` · ${formatBytes(storage.usageBytes)} utilisés` : ''
+                      }`
+                    : 'Calcul en cours…'}
+                </dd>
+              </div>
             </dl>
             {!native.standalone ? (
               <div className="settings-app-install">
@@ -610,6 +671,22 @@ export function SettingsPage({ section }: { section: string | null }) {
             </div>
             {updateMessage ? <Callout tone={updateMessage.tone}>{updateMessage.text}</Callout> : null}
             <p className="field__hint">Les mises à jour sont aussi vérifiées automatiquement à chaque retour dans l’application.</p>
+            <div className="settings-app-tools">
+              <Button variant="tonal" icon={Share2} loading={sharing} onClick={() => void handleShareApp()}>
+                Partager TradeLab
+              </Button>
+              {storage?.supported && !storage.persisted ? (
+                <Button variant="outlined" icon={HardDrive} loading={protectingStorage} onClick={() => void handleProtectStorage()}>
+                  Protéger mes données locales
+                </Button>
+              ) : null}
+            </div>
+            <p className="field__hint">
+              {storage && storage.usageBytes !== null && storage.quotaBytes !== null
+                ? `Environ ${formatBytes(storage.usageBytes)} utilisés sur ${formatBytes(storage.quotaBytes)} disponibles (${computeStoragePercent(storage.usageBytes, storage.quotaBytes) ?? 0} %). `
+                : ''}
+              La protection du stockage limite l’effacement automatique de vos données par le navigateur. Pensez aussi à exporter une sauvegarde JSON.
+            </p>
           </Card>
 
           {/* Données */}

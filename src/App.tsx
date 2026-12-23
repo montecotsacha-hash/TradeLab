@@ -25,8 +25,12 @@ import { buildMaterialScheme, applySchemeToDocument } from './theme/scheme';
 import { assetRoute, lessonRoute, navigate, parseRoute, routeTitle, settingsRoute, tabOf, useRoute, type Route, type TabRouteName } from './router';
 import { useDerivedNotifications } from './hooks/useNotifications';
 import { useScrollReveal } from './hooks/useScrollReveal';
+import { usePullToRefresh, useTabSwipe } from './hooks/useNativeGestures';
 import { haptic, setHapticsEnabled } from './services/native';
+import { stepTab } from './services/gestures';
+import { syncAppBadge } from './services/device';
 import { PwaManager } from './components/PwaManager';
+import { PullRefreshIndicator } from './components/PullRefreshIndicator';
 import { OnboardingPage } from './pages/Onboarding';
 import { HomePage } from './pages/Home';
 import { MarketsPage } from './pages/Markets';
@@ -264,7 +268,8 @@ function NotFoundPage() {
 
 function AppShell() {
   const { data, hydrated } = useApp();
-  const { providerInfo, ready } = useMarketData();
+  const { providerInfo, ready, refreshQuotes } = useMarketData();
+  const { showToast } = useUI();
   const route = useRoute();
   const { unreadCount } = useDerivedNotifications();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -340,6 +345,33 @@ function AppShell() {
     if (!window.location.hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/home`);
   }, [hydrated]);
 
+  // Badge de l'icône de l'application : nombre de notifications non lues (Badging API).
+  useEffect(() => {
+    void syncAppBadge(unreadCount);
+  }, [unreadCount]);
+
+  // Gestes natifs : tirer vers le bas pour actualiser les cours, balayer pour changer d'onglet.
+  const pullRefreshEnabled = activeTab === 'home' || activeTab === 'markets' || activeTab === 'simulator';
+  const { distance: pullRefreshDistance, refreshing: pullRefreshing } = usePullToRefresh({
+    enabled: pullRefreshEnabled,
+    onRefresh: async () => {
+      await refreshQuotes();
+      showToast('Cours actualisés.', 'success');
+    },
+    onComplete: () => haptic('success'),
+  });
+  useTabSwipe({
+    enabled: activeTab !== null,
+    onSwipe: (direction) => {
+      if (!activeTab) return;
+      const currentIndex = NAV_ITEMS.findIndex((item) => item.id === activeTab);
+      const nextIndex = stepTab(currentIndex, direction, NAV_ITEMS.length);
+      if (nextIndex === null) return;
+      haptic('tap');
+      navigate(`/${NAV_ITEMS[nextIndex].id}`);
+    },
+  });
+
   const displayName = data.settings.name.trim() || 'Profil';
   const showDemoBadge = ready && providerInfo.isDemo;
   const showLiveBadge = ready && !providerInfo.isDemo;
@@ -395,6 +427,7 @@ function AppShell() {
   return (
     <div className={cx('app-shell', route.name === 'lesson' && 'app-shell--immersive')}>
       <ScrollProgress refreshKey={routeRevealKey} hidden={route.name === 'lesson'} />
+      <PullRefreshIndicator distance={pullRefreshDistance} refreshing={pullRefreshing} />
       {/* Navigation latérale flottante (tablette / ordinateur) */}
       <motion.aside
         className="nav-rail"
