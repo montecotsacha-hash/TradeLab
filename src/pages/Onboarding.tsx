@@ -23,6 +23,7 @@ import {
 import type { AssetCategory, LearningGoalId, TradingLevel } from '../types';
 import { ASSET_CATEGORIES, CURRENCY_LABELS, SUPPORTED_CURRENCIES } from '../data/assets';
 import { FICTIONAL_CAPITAL_TEXT, DISCLAIMER_TEXT } from '../state/defaults';
+import { TOTAL_LESSONS } from '../data/course';
 import { useApp } from '../state/AppContext';
 import { parseDecimalInput } from '../domain/decimal';
 import { formatMoney, formatQuantity } from '../domain/format';
@@ -223,7 +224,7 @@ export function OnboardingPage() {
           Découvrez les marchés, entraînez-vous avec un portefeuille virtuel et apprenez de chaque décision — sans risquer un seul euro.
         </motion.p>
         <motion.div className="onboarding__pillars" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.48 }}>
-          <span><GraduationCap size={17} aria-hidden /> 25 leçons</span>
+          <span><GraduationCap size={17} aria-hidden /> {TOTAL_LESSONS} leçons</span>
           <span><Wallet size={17} aria-hidden /> Simulateur virtuel</span>
           <span><ShieldCheck size={17} aria-hidden /> 100 % pédagogique</span>
         </motion.div>

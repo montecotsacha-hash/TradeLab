@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Flame,
   GraduationCap,
   HelpCircle,
   Lightbulb,
@@ -24,8 +25,9 @@ import { parseDecimalInput } from '../domain/decimal';
 import { formatNumberFr } from '../domain/format';
 import { getNextLessonAfter } from '../domain/academy';
 import { navigate, lessonRoute, coachRoute } from '../router';
+import type { StreakAttemptOutcome } from '../domain/streak';
 import { LessonIllustration } from '../components/LessonIllustration';
-import { DuoMascot } from '../components/DuoMascot';
+import { Mascot } from '../components/Mascot';
 import { Button, Card, cx } from '../components/ui';
 
 const PASS_THRESHOLD = 75;
@@ -65,6 +67,7 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
   const [inputError, setInputError] = useState<string | null>(null);
   const [answerState, setAnswerState] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const [streakOutcome, setStreakOutcome] = useState<StreakAttemptOutcome | null>(null);
   const recordedRef = useRef(false);
 
   useEffect(() => {
@@ -83,10 +86,15 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
   useEffect(() => {
     if (!lesson || current?.kind !== 'done' || recordedRef.current) return;
     recordedRef.current = true;
-    actions.recordQuizAttempt(lesson.id, score, passed);
+    const outcome = actions.recordQuizAttempt(lesson.id, score, passed);
+    setStreakOutcome(passed ? outcome : null);
+    const streakText =
+      passed && outcome.current > 0
+        ? ` Série : ${outcome.current} jour${outcome.current > 1 ? 's' : ''}${outcome.firstToday ? ' (+1 aujourd’hui)' : ''}.`
+        : '';
     showToast(
       passed
-        ? `Leçon validée ! Score : ${score} %. Progression enregistrée.`
+        ? `Leçon validée ! Score : ${score} %.${streakText} Progression enregistrée.`
         : `Score : ${score} %. Il faut au moins ${PASS_THRESHOLD} % pour valider la leçon.`,
       passed ? 'success' : 'info',
     );
@@ -128,6 +136,7 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
     setNumericValue('');
     setInputError(null);
     setAnswerState('idle');
+    if (target !== steps.length - 1) setStreakOutcome(null);
   };
   const goNext = () => goTo(stepIndex + 1);
 
@@ -162,6 +171,7 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
     setNumericValue('');
     setInputError(null);
     setAnswerState('idle');
+    setStreakOutcome(null);
     recordedRef.current = false;
     setStepIndex(firstQuizIndex >= 0 ? firstQuizIndex : 0);
   };
@@ -178,7 +188,7 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
     stepContent = (
       <div className="duo-card duo-card--intro">
         <div className="duo-intro">
-          <DuoMascot size={132} className="duo-intro__mascot" />
+          <Mascot size={132} className="duo-intro__mascot" mood="happy" />
           <div className="duo-bubble">
             <p className="duo-kicker">Unité {module?.order} · Leçon {globalIndex + 1} sur {LESSONS.length}</p>
             <h1 className="duo-card__title duo-card__title--hero">{lesson.title}</h1>
@@ -413,9 +423,18 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
             ))}
           </div>
         ) : null}
-        <DuoMascot size={148} mood={passed ? 'cheer' : 'sad'} />
+        <Mascot size={148} mood={passed ? 'cheer' : 'sad'} />
         <p className="duo-kicker">{passed ? 'Leçon terminée' : 'Presque terminé'}</p>
         <h2 className="duo-done__title">{passed ? 'Bravo, leçon validée !' : 'Encore un petit effort'}</h2>
+        {passed && streakOutcome && streakOutcome.current > 0 ? (
+          <div className={cx('duo-streak-badge', streakOutcome.firstToday && 'is-new')}>
+            <Flame size={18} fill="currentColor" aria-hidden />
+            <span>
+              Série : <strong className="num">{streakOutcome.current} jour{streakOutcome.current > 1 ? 's' : ''}</strong>
+              {streakOutcome.firstToday ? ' · +1 aujourd’hui' : ' · déjà comptée aujourd’hui'}
+            </span>
+          </div>
+        ) : null}
         <div className="duo-score-ring">
           <svg viewBox="0 0 124 124" width="148" height="148" aria-hidden>
             <circle cx="62" cy="62" r={radius} fill="none" stroke="var(--md-outline-variant)" strokeWidth="10" opacity="0.55" />

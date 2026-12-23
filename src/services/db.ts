@@ -8,14 +8,17 @@ import type {
   Portfolio,
   PortfolioSnapshot,
   Position,
+  StreakState,
   SyncMeta,
   Transaction,
   UserSettings,
 } from '../types';
 import { createDefaultPortfolio, createDefaultSyncMeta, createDefaultSettings } from '../state/defaults';
+import { deriveStreakFromProgress, normalizeStreak } from '../domain/streak';
 
 const DB_NAME = 'tradelab';
-const DB_VERSION = 1;
+// v2 : ajout du magasin « streak » (série d'apprentissage).
+const DB_VERSION = 2;
 
 interface AppMetaRecord {
   id: 'app';
@@ -37,6 +40,7 @@ interface TradeLabDB extends DBSchema {
   transactions: { key: string; value: Transaction };
   journal: { key: string; value: JournalEntry };
   lessonProgress: { key: string; value: LessonProgress };
+  streak: { key: string; value: StreakState & { id: 'streak' } };
   favorites: { key: string; value: FavoriteRecord };
   coach: { key: string; value: CoachMessage };
   snapshots: { key: string; value: PortfolioSnapshot };
@@ -52,6 +56,7 @@ type StoreName =
   | 'transactions'
   | 'journal'
   | 'lessonProgress'
+  | 'streak'
   | 'favorites'
   | 'coach'
   | 'snapshots'
@@ -66,6 +71,7 @@ const ALL_STORES: StoreName[] = [
   'transactions',
   'journal',
   'lessonProgress',
+  'streak',
   'favorites',
   'coach',
   'snapshots',
@@ -81,6 +87,7 @@ const DATA_STORES: StoreName[] = [
   'transactions',
   'journal',
   'lessonProgress',
+  'streak',
   'favorites',
   'coach',
   'snapshots',
@@ -132,6 +139,7 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
   const transactionsP = tx.objectStore('transactions').getAll();
   const journalP = tx.objectStore('journal').getAll();
   const lessonsP = tx.objectStore('lessonProgress').getAll();
+  const streakP = tx.objectStore('streak').get('streak');
   const favoritesP = tx.objectStore('favorites').getAll();
   const coachP = tx.objectStore('coach').getAll();
   const snapshotsP = tx.objectStore('snapshots').getAll();
@@ -145,6 +153,7 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
     transactionRecords,
     journalRecords,
     lessonRecords,
+    streakRecord,
     favoriteRecords,
     coachRecords,
     snapshotRecords,
@@ -157,6 +166,7 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
     transactionsP,
     journalP,
     lessonsP,
+    streakP,
     favoritesP,
     coachP,
     snapshotsP,
@@ -197,6 +207,8 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
     transactions,
     journal: journalRecords,
     lessonProgress,
+    // Migration douce : les bases v1 n'ont pas de série, on la reconstruit depuis les leçons terminées.
+    streak: streakRecord ? normalizeStreak(streakRecord) : deriveStreakFromProgress(lessonProgress),
     favorites,
     coachMessages: [...coachRecords].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     snapshots,
@@ -222,6 +234,7 @@ export async function saveAppData(data: AppData): Promise<void> {
     ...data.transactions.map((item) => tx.objectStore('transactions').put(item)),
     ...data.journal.map((item) => tx.objectStore('journal').put(item)),
     ...Object.values(data.lessonProgress).map((item) => tx.objectStore('lessonProgress').put(item)),
+    tx.objectStore('streak').put({ id: 'streak', ...data.streak }),
     ...data.favorites.map((assetId, index) =>
       tx.objectStore('favorites').put({ id: assetId, addedAt: nowIso, order: index }),
     ),

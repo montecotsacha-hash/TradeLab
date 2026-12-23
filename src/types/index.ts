@@ -172,6 +172,17 @@ export interface PortfolioSnapshot {
   note?: string;
 }
 
+export interface StreakState {
+  /** Série en cours (jours consécutifs avec au moins une leçon validée). */
+  current: number;
+  /** Meilleure série atteinte. */
+  longest: number;
+  /** Date locale (YYYY-MM-DD) de la dernière activité. */
+  lastActiveDate: string | null;
+  /** Dates locales actives, triées (pour la frise des 7 derniers jours). */
+  activeDates: string[];
+}
+
 export interface AppData {
   settings: UserSettings;
   portfolio: Portfolio;
@@ -179,6 +190,7 @@ export interface AppData {
   transactions: Transaction[];
   journal: JournalEntry[];
   lessonProgress: Record<string, LessonProgress>;
+  streak: StreakState;
   favorites: string[];
   coachMessages: CoachMessage[];
   snapshots: PortfolioSnapshot[];

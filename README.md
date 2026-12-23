@@ -4,6 +4,8 @@
 
 TradeLab est une application pédagogique de trading simulé, installable (PWA Android / Windows / macOS et application Android via Capacitor). Elle fonctionne **entièrement en local**, sans compte obligatoire, sans courtier et **sans clé API** : les cotations réelles sont fournies par Yahoo Finance via le proxy intégré.
 
+**Site en ligne :** [https://tradelab-14h1ya.freebuff.site](https://tradelab-14h1ya.freebuff.site) (Sites Freebuff : Worker + assets statiques, proxy Yahoo Finance sous `/api/market/*`).
+
 > ⚠️ **Avertissement** — TradeLab est un outil pédagogique de simulation. Les opérations sont fictives et ne constituent pas des transactions réelles ni des conseils financiers. Les résultats simulés ne préjugent pas des résultats obtenus sur les marchés.
 
 ---
@@ -33,11 +35,11 @@ TradeLab est une application pédagogique de trading simulé, installable (PWA A
 | **Markets** | 34 instruments répartis en 5 classes (cryptomonnaies, actions & ETF, Forex, indices, matières premières). Recherche, filtres, tri, favoris, fiche détaillée avec graphique multi-intervalles, source, horodatage et fraîcheur. |
 | **Simulator** | Portefeuille virtuel, achat et vente au comptant (positions longues uniquement), frais simulés de 0,10 %, conversion de devise, stop-loss / take-profit, vente partielle, confirmation et reçu, erreurs explicatives. |
 | **Journal** | Historique filtrable, statistiques expliquées (taux de réussite, gain/perte moyen, ratio, frais cumulés…), fiche détaillée avec annotations, commentaires, capture d'écran, export CSV. |
-| **Academy** | Parcours ludique façon Duolingo : 25 leçons (5 modules) en unités colorées et chemin en zigzag, lecteur de leçon immersif (étapes courtes, une question à la fois, correction immédiate, mascotte animée, confettis), quiz notés sur 75 %, badges et progression persistante. Questions centrées sur le trading. |
-| **TradeCoach** | Assistant pédagogique 100 % local : 37 fiches de connaissances, 69 termes de glossaire, refus des signaux et prédictions, analyse des opérations du journal, réponses adaptées au niveau. |
+| **Academy** | Parcours ludique en **150 leçons (30 unités)** : 25 leçons historiques + 125 nouvelles leçons avancées, dont **52 leçons rédigées** (psychologie, fondamental, figures, indicateurs, risque avancé, ordres, stratégies, actions/crypto/Forex, matières premières, ETF, statistiques, fiscalité, algo, sécurité, études de cas, mathématiques, régulation, révisions, maîtrise) et **73 ateliers chiffrés déterministes contextualisés par unité** (12 types de calcul : frais, taille de position, ratio risque/rendement, PnL, prix moyen, change, drawdown, intérêts composés, PER, rendement, espérance, DCA ; réponse mise en cases et ordre des options variable). Unités colorées et chemin en zigzag, lecteur immersif (étapes courtes, correction immédiate, mascotte originale **Nova**, confettis, quiz validé à 75 %), **série d'apprentissage (« streak ») persistante** avec frise des 7 derniers jours, record, paliers (3, 7, 14, 30, 60, 100, 180, 365 jours) et 20 badges. Questions centrées sur le trading. |
+| **TradeCoach** | Assistant pédagogique 100 % local : 37 fiches de connaissances, 164 termes de glossaire, refus des signaux et prédictions, analyse des opérations du journal, réponses adaptées au niveau. |
 | **Paramètres** | Profil, devise, thème clair/sombre/auto, 8 accents + couleur personnalisée, animations, export/import JSON, export CSV, réinitialisations confirmées, synchronisation, à propos. |
 
-**Design** : Material You / M3 Expressive avec accent violet par défaut (`#6750A4`, 9 accents + couleur libre), surfaces tonales et fond ambiant, thèmes clair/sombre/auto. **Navigation flottante** : pilule inférieure translucide sur mobile, rail latéral flottant à partir de 768 px, barre supérieure en pilule, indicateur actif animé (`layoutId`), icônes qui rebondissent, ripple sur les boutons, transitions d'onglets, chiffres animés avec flash hausse/baisse, courbes tracées progressivement, sparklines animées, graphiques Recharts animés (désactivés en mode réduit). Responsive 360 → 1440 px, `prefers-reduced-motion` et réglage « animations réduites » respectés.
+**Design** : Material You / M3 Expressive avec accent violet par défaut (`#6750A4`, 9 accents + couleur libre), surfaces tonales et fond ambiant, thèmes clair/sombre/auto. **Navigation flottante** : pilule inférieure translucide sur mobile, rail latéral flottant à partir de 768 px, barre supérieure en pilule, indicateur actif animé (`layoutId`), icônes qui rebondissent, ripple sur les boutons, chiffres animés avec flash hausse/baisse, courbes tracées progressivement, sparklines animées, graphiques Recharts animés. **Animations de page** : changement d'onglet par glissement directionnel + fondu/flou avec contenu en cascade (Web Animations API, état des onglets préservé), apparition des sections au défilement (IntersectionObserver, cascade légère), barre de progression de lecture fixe en haut et défilement fluide. Tout est désactivé avec `prefers-reduced-motion` ou le réglage « animations réduites ». Responsive 360 → 1440 px.
 
 ---
 
@@ -55,7 +57,7 @@ npm run dev       # http://127.0.0.1:5173 (PWA + proxy marché local)
 | `npm run dev` | Serveur de développement Vite sur `127.0.0.1:5173`. |
 | `npm run build` | Vérification TypeScript puis build de production dans `dist/`. |
 | `npm start` | Serveur Node de production : sert `dist/` et le proxy `/api/market`. |
-| `npm test` | Tests unitaires Vitest (moteur de trading et TradeCoach). |
+| `npm test` | Tests unitaires Vitest (moteur de trading, TradeCoach, intégrité du parcours, série d'apprentissage). |
 | `npm run icons` | Régénère les icônes PWA (`public/icons/`) et les ressources Android (icônes, splash) avec sharp. |
 | `npm run android:sync` | Build web puis copie dans le projet Android. |
 | `npm run android:build` | Compile l'APK de debug avec Gradle. |
@@ -113,7 +115,8 @@ La clé `anon` est publique par conception : la sécurité repose sur les règle
 - **Installation** : Chrome/Edge → icône « Installer l'application » (Android et ordinateur) ; Safari macOS/iOS → « Ajouter à l'écran d'accueil ».
 - **Hors ligne** : le simulateur, le journal, l'Academy, TradeCoach et les paramètres fonctionnent sans réseau après la première visite ; les cotations API et la synchronisation attendent la reconnexion. Une page `public/offline.html` est fournie comme écran de repli.
 - En production, servez le site en **HTTPS** (obligatoire pour l'installation et le service worker).
-- Déploiement statique : `npm run build` puis publiez `dist/`. Pour GitHub Pages sous `/<dépôt>/`, définissez `VITE_BASE=/<dépôt>/` au build.
+- **Site en ligne (Sites Freebuff)** : [https://tradelab-14h1ya.freebuff.site](https://tradelab-14h1ya.freebuff.site) — environnement de production publié ; aperçu : [https://tradelab-14h1ya-preview.freebuff.site](https://tradelab-14h1ya-preview.freebuff.site). Le manifeste `freebuff-site.json` associe le Worker `worker/index.mjs` (sert `dist/` via `env.ASSETS` + proxy `/api/market/health|quotes|history` Yahoo Finance) au dossier `dist/`. Identifiant du site : `84c60c83-7d9f-42a4-8de4-8d53ac77f329`. Après `npm run build`, déployez `dist/` avec ce manifeste via Sites.
+- Déploiement statique : `npm run build` puis publiez `dist/`. Pour GitHub Pages sous `/<dépôt>/`, définissez `VITE_BASE=/<dépôt>/` au build. Sans le Worker, le site statique utilise l'accès direct Yahoo/Binance/ExchangeRate-API de l'APK.
 
 ---
 
@@ -131,7 +134,7 @@ npm run android:build
 
 Les releases GitHub joignent un APK de debug (`TradeLab-<version>-debug.apk`) à chaque version importante. C'est un APK **de test**, non signé pour le Play Store : Android demandera d'autoriser l'installation depuis une source inconnue.
 
-> Dans l'APK, `CapacitorHttp` (client HTTP natif) est activé dans `capacitor.config.ts` pour permettre à l'application d'interroger Yahoo Finance sans blocage CORS, avec repli crypto/FX (Binance, ExchangeRate-API). Pour garantir tous les actifs, vous pouvez aussi définir `VITE_MARKET_API_URL` vers un proxy HTTPS distant avant `npm run android:sync`.
+> Dans l'APK, `CapacitorHttp` (client HTTP natif) est activé dans `capacitor.config.ts` pour permettre à l'application d'interroger Yahoo Finance sans blocage CORS, avec repli crypto/FX (Binance, ExchangeRate-API). L'APK 1.2.0 est compilé avec le proxy déployé : `VITE_MARKET_API_URL=https://tradelab-14h1ya.freebuff.site/api/market npm run android:sync` puis `npm run android:build`. Sans cette variable, l'APK tente l'accès direct.
 
 ---
 
@@ -142,13 +145,15 @@ TradeLab/
 ├─ public/                  favicon, offline.html, icônes PWA
 ├─ scripts/                 generate-icons.mjs, generate-android-assets.mjs (sharp)
 ├─ server/                  serveur de production + proxy marché (Yahoo Finance, Twelve Data facultatif)
+├─ worker/index.mjs         Worker Sites : assets dist/ + proxy marché Yahoo /api/market/*
+├─ freebuff-site.json       manifeste de déploiement Sites (preview + production)
 ├─ shared/assets.json       catalogue d'actifs partagé
 ├─ supabase/schema.sql      table + RLS de synchronisation
 ├─ src/
 │  ├─ components/           design system (ui.tsx), graphiques, ticket, coach, overlays…
-│  ├─ data/                 actifs, 25 leçons (module1→5), glossaire, badges
-│  ├─ domain/               decimal, trading, valuation, stats, academy, currency, format
-│  ├─ hooks/                notifications
+│  ├─ data/                 actifs, 150 leçons (module1→5 + curriculum1→9 + ateliers chiffrés), glossaire (164 termes), badges
+│  ├─ domain/               decimal, trading, valuation, stats, academy, streak, currency, format
+│  ├─ hooks/                notifications, useScrollReveal
 │  ├─ pages/                Onboarding, Home, Markets, AssetDetail, Simulator, Journal,
 │  │                        TransactionDetail, Academy, LessonDetail, Coach, Settings
 │  ├─ services/             IndexedDB (idb), export/import, Supabase, marché (démo + live),
@@ -178,14 +183,15 @@ Le routeur est basé sur le hash (`#/home`, `#/markets`, `#/asset/:id`, `#/simul
 ```bash
 npm test
 # src/domain/trading.test.ts     26 tests — achat, vente, frais, conversion, SL/TP, erreurs
-# src/services/coach/coachEngine.test.ts  13 tests — réponses, refus, analyse contextuelle
+# src/services/coach/coachEngine.test.ts  13 tests — réponses, refus, intégrité des 150 leçons et du glossaire
+# src/domain/streak.test.ts       8 tests — série, record, paliers, frise des 7 jours, migration, séries de plus d'un an
 ```
 
 ---
 
 ## Données personnelles et sauvegardes
 
-- Toutes les données (préférences, portefeuille, transactions, notes, progression, favoris, conversation Coach) sont stockées dans **IndexedDB sur l'appareil**. Aucun mot de passe, aucune donnée bancaire, aucun identifiant de courtier.
+- Toutes les données (préférences, portefeuille, transactions, notes, progression, série d'apprentissage, favoris, conversation Coach) sont stockées dans **IndexedDB sur l'appareil**. Aucun mot de passe, aucune donnée bancaire, aucun identifiant de courtier.
 - **Paramètres → Données** : export/import JSON complet (validé et compatible avec les sauvegardes distantes), export CSV du journal, réinitialisations confirmées.
 - Les corrections d'annotations sont conservées dans l'historique de la transaction ; les opérations financières simulées restent traçables.
 - Les captures d'écran ajoutées au journal sont redimensionnées et stockées localement.

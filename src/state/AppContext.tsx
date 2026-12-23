@@ -53,6 +53,15 @@ import {
   signOutSync,
 } from '../services/supabaseSync';
 import { validateBackupData } from '../services/exportImport';
+import {
+  createEmptyStreak,
+  deriveStreakFromProgress,
+  getEffectiveStreak,
+  localDateKey,
+  normalizeStreak,
+  registerActivity,
+  type StreakAttemptOutcome,
+} from '../domain/streak';
 
 export interface OnboardingInput {
   name: string;
@@ -122,7 +131,7 @@ export interface AppActions {
   ) => LevelUpdateResult;
   recordSnapshot: (totalValue: string, cash: string, positionsValue: string, note?: string) => void;
   touchLesson: (lessonId: string) => void;
-  recordQuizAttempt: (lessonId: string, score: number, passed: boolean) => void;
+  recordQuizAttempt: (lessonId: string, score: number, passed: boolean) => StreakAttemptOutcome;
   saveJournalEntry: (transactionId: string, patch: JournalPatch) => JournalEntry | null;
   clearJournalAnnotations: (transactionId: string) => void;
   appendCoachMessage: (input: NewCoachMessageInput) => CoachMessage;
@@ -228,6 +237,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (nextData.settings.accentColor.toUpperCase() === '#586A82') {
         nextData = { ...nextData, settings: { ...nextData.settings, accentColor: DEFAULT_ACCENT } };
       }
+      // Migration douce : une sauvegarde sans série reconstruit la série depuis les leçons terminées.
+      nextData = {
+        ...nextData,
+        streak: nextData.streak ? normalizeStreak(nextData.streak) : deriveStreakFromProgress(nextData.lessonProgress),
+      };
       dataRef.current = nextData;
       setData(nextData);
       syncRef.current = loaded.sync;
@@ -403,7 +417,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [commitMutation]);
 
   const resetAcademy = useCallback(() => {
-    commitMutation((current) => ({ ...current, lessonProgress: {} }));
+    commitMutation((current) => ({ ...current, lessonProgress: {}, streak: createEmptyStreak() }));
   }, [commitMutation]);
 
   const resetApp = useCallback(async () => {
@@ -616,7 +630,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const recordQuizAttempt = useCallback(
-    (lessonId: string, score: number, passed: boolean) => {
+    (lessonId: string, score: number, passed: boolean): StreakAttemptOutcome => {
+      let outcome: StreakAttemptOutcome = { current: 0, increased: false, firstToday: false };
       commitMutation((current, nowIso) => {
         const existing = current.lessonProgress[lessonId];
         const cleanScore = Math.max(0, Math.min(100, Math.round(score)));
@@ -631,11 +646,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
           completedAt: existing?.completedAt ?? (passed ? nowIso : null),
           updatedAt: nowIso,
         };
+        // Seule une leçon validée entretient la série ; un échec ne la casse pas.
+        const now = new Date(nowIso);
+        const today = localDateKey(now);
+        const before = normalizeStreak(current.streak);
+        const effectiveBefore = getEffectiveStreak(before, now);
+        const nextStreak = passed ? registerActivity(before, now) : before;
+        const effectiveAfter = getEffectiveStreak(nextStreak, now);
+        const firstToday = passed && before.lastActiveDate !== today;
+        outcome = {
+          current: effectiveAfter,
+          increased: passed && effectiveAfter > effectiveBefore,
+          firstToday,
+        };
         return {
           ...current,
           lessonProgress: { ...current.lessonProgress, [lessonId]: next },
+          streak: nextStreak,
         };
       });
+      return outcome;
     },
     [commitMutation],
   );

@@ -22,14 +22,14 @@ import { COURSE_BADGES, COURSE_MODULES, LESSONS, getModuleLessons } from '../dat
 import { useApp } from '../state/AppContext';
 import {
   computeBadges,
-  computeLearningStreak,
   getModuleProgress,
   getNextLesson,
   getOverallProgress,
 } from '../domain/academy';
+import { getStreakSummary, getStreakWeek } from '../domain/streak';
 import { navigate, lessonRoute, coachRoute } from '../router';
 import { Progress, cx } from '../components/ui';
-import { DuoMascot } from '../components/DuoMascot';
+import { Mascot } from '../components/Mascot';
 
 const BADGE_ICONS: Record<BadgeDefinition['icon'], typeof Sprout> = {
   seedling: Sprout,
@@ -130,7 +130,8 @@ export function AcademyPage() {
   const progress = data.lessonProgress;
   const overall = useMemo(() => getOverallProgress(progress), [progress]);
   const nextLesson = useMemo(() => getNextLesson(progress), [progress]);
-  const streak = useMemo(() => computeLearningStreak(progress), [progress]);
+  const streak = useMemo(() => getStreakSummary(data.streak), [data.streak]);
+  const streakWeek = useMemo(() => getStreakWeek(data.streak), [data.streak]);
   const badges = useMemo(() => computeBadges(progress), [progress]);
   const earnedCount = badges.filter((badge) => badge.earned).length;
   const level = data.settings.level;
@@ -159,17 +160,56 @@ export function AcademyPage() {
                 ? 'Des leçons courtes, des questions concrètes et une correction immédiate. Aucune histoire, que du trading.'
                 : nextLesson
                   ? `Prochaine étape : ${nextLesson.title}. Une leçon de ${nextLesson.durationMinutes} min et son quiz pour ancrer les réflexes.`
-                  : 'Tu as terminé les 25 leçons. Révise une leçon ou interroge TradeCoach sur un point précis.'}
+                  : `Tu as terminé les ${overall.total} leçons. Révise une leçon ou interroge TradeCoach sur un point précis.`}
             </p>
           </div>
-          <DuoMascot size={136} mood={overall.completed > 0 && overall.completed < overall.total ? 'cheer' : 'happy'} className="duo-hero__mascot" />
+          <Mascot size={136} mood={overall.completed > 0 && overall.completed < overall.total ? 'cheer' : 'happy'} className="duo-hero__mascot" />
         </div>
 
+        {/* Série d'apprentissage (streak) */}
+        <section
+          className={cx('duo-streak', streak.activeToday && 'is-secured', streak.atRisk && 'is-risk')}
+          aria-label="Série d’apprentissage"
+        >
+          <div className="duo-streak__top">
+            <span className="duo-streak__flame" aria-hidden><Flame size={30} fill="currentColor" /></span>
+            <div className="duo-streak__titles">
+              <p className="duo-streak__eyebrow">Série d’apprentissage</p>
+              <p className="duo-streak__count">
+                <strong className="num">{streak.current}</strong> jour{streak.current > 1 ? 's' : ''} de suite
+                <span className="duo-streak__record"> · record {streak.longest}</span>
+              </p>
+            </div>
+            {streak.activeToday ? <span className="duo-streak__pill is-done"><Check size={13} strokeWidth={3} aria-hidden /> Aujourd’hui validé</span> : null}
+            {streak.atRisk ? <span className="duo-streak__pill is-risk">À entretenir</span> : null}
+          </div>
+          <ol className="duo-streak__week" aria-label="Activité des sept derniers jours">
+            {streakWeek.map((day) => (
+              <li
+                key={day.key}
+                className={cx('duo-streak__day', day.active && 'is-active', day.today && 'is-today')}
+                title={`${day.key}${day.active ? ' — leçon validée' : ''}${day.today ? ' — aujourd’hui' : ''}`}
+              >
+                <span className="duo-streak__letter" aria-hidden>{day.letter}</span>
+                <span className="duo-streak__dot" aria-hidden>
+                  {day.active ? <Flame size={13} fill="currentColor" /> : <span className="num">{day.dayNumber}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="duo-streak__msg">
+            {streak.message}
+            {streak.nextMilestone !== null && streak.current > 0 && streak.daysToMilestone !== null
+              ? ` Prochain palier : ${streak.nextMilestone} jours (encore ${streak.daysToMilestone}).`
+              : ''}
+          </p>
+        </section>
+
         <div className="duo-stats">
-          <div className="duo-stat duo-stat--flame">
-            <span className="duo-stat__icon" aria-hidden><Flame size={20} fill="currentColor" /></span>
-            <strong className="num">{streak}</strong>
-            <span>jour{streak > 1 ? 's' : ''} de série</span>
+          <div className="duo-stat duo-stat--units">
+            <span className="duo-stat__icon" aria-hidden><BookOpen size={20} /></span>
+            <strong className="num">{overall.modulesCompleted}/{COURSE_MODULES.length}</strong>
+            <span>unité{overall.modulesCompleted > 1 ? 's' : ''} terminée{overall.modulesCompleted > 1 ? 's' : ''}</span>
           </div>
           <div className="duo-stat duo-stat--bolt">
             <span className="duo-stat__icon" aria-hidden><Zap size={20} fill="currentColor" /></span>
@@ -190,7 +230,7 @@ export function AcademyPage() {
 
         <div className="duo-overall">
           <div className="row between small">
-            <span>Progression du parcours</span>
+            <span>Progression du parcours · {overall.total} leçons en {COURSE_MODULES.length} unités</span>
             <strong className="num">{overall.pct} %</strong>
           </div>
           <Progress value={overall.pct} label="Progression globale de la formation" />

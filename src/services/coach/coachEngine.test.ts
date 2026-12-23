@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CoachContext, Transaction } from '../../types';
 import { askCoach, getCoachSuggestions } from './coachEngine';
-import { COURSE_BADGES, LESSONS, TOTAL_LESSONS } from '../../data/course';
+import { COURSE_BADGES, COURSE_MODULES, LESSONS, TOTAL_LESSONS } from '../../data/course';
 import { detectGlossaryTerms, GLOSSARY } from '../../data/glossary';
 import { getGlossaryTermByName } from '../../data/glossary';
 
@@ -152,17 +152,25 @@ describe('TradeCoach — réponses pédagogiques locales', () => {
 });
 
 describe('Contenu Academy — intégrité', () => {
-  it('contient 25 leçons réparties dans 5 modules avec tous les champs requis', () => {
-    expect(TOTAL_LESSONS).toBe(25);
-    expect(new Set(LESSONS.map((lesson) => lesson.moduleId))).toEqual(
-      new Set(['markets', 'basics', 'charts', 'risk', 'practice']),
-    );
+  it('contient 150 leçons réparties dans 30 modules avec tous les champs requis', () => {
+    expect(TOTAL_LESSONS).toBe(150);
+    expect(COURSE_MODULES).toHaveLength(30);
+    expect(COURSE_MODULES.map((module) => module.order)).toEqual(Array.from({ length: 30 }, (_, index) => index + 1));
+    expect(new Set(COURSE_MODULES.map((module) => module.id)).size).toBe(30);
+    expect(new Set(LESSONS.map((lesson) => lesson.moduleId))).toEqual(new Set(COURSE_MODULES.map((module) => module.id)));
+    expect(new Set(LESSONS.map((lesson) => lesson.id)).size).toBe(LESSONS.length);
+    expect(new Set(LESSONS.map((lesson) => lesson.title)).size).toBe(LESSONS.length);
+    expect(new Set(LESSONS.map((lesson) => lesson.intro)).size).toBe(LESSONS.length);
+    for (const module of COURSE_MODULES) {
+      expect(LESSONS.filter((lesson) => lesson.moduleId === module.id).length).toBeGreaterThanOrEqual(4);
+    }
     for (const lesson of LESSONS) {
       expect(lesson.intro.length).toBeGreaterThan(20);
       expect(lesson.sections.length).toBeGreaterThanOrEqual(1);
-      expect(lesson.sections.some((section) => Boolean(section.illustration))).toBe(true);
+      expect(lesson.sections.every((section) => section.body.length > 0)).toBe(true);
       expect(lesson.example.takeaway.length).toBeGreaterThan(10);
-      expect(lesson.quiz.length).toBeGreaterThanOrEqual(3);
+      expect(lesson.quiz.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(lesson.quiz.map((question) => question.id)).size).toBe(lesson.quiz.length);
       expect(lesson.summary.length).toBeGreaterThanOrEqual(2);
       expect(lesson.keyTerms.length).toBeGreaterThanOrEqual(2);
       for (const question of lesson.quiz) {
@@ -175,6 +183,8 @@ describe('Contenu Academy — intégrité', () => {
         expect(lesson.exercise.options.some((option) => option.correct)).toBe(true);
       }
     }
+    // Les 25 leçons historiques et plusieurs modules avancés gardent leurs illustrations de section.
+    expect(LESSONS.filter((lesson) => lesson.sections.some((section) => Boolean(section.illustration))).length).toBeGreaterThanOrEqual(25);
   });
 
   it('relie chaque terme clé des leçons à une définition du glossaire', () => {

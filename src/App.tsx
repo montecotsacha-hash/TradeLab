@@ -24,6 +24,7 @@ import { MarketDataProvider, useMarketData } from './services/market/MarketDataC
 import { buildMaterialScheme, applySchemeToDocument } from './theme/scheme';
 import { assetRoute, lessonRoute, navigate, parseRoute, routeTitle, settingsRoute, tabOf, useRoute, type Route, type TabRouteName } from './router';
 import { useDerivedNotifications } from './hooks/useNotifications';
+import { useScrollReveal } from './hooks/useScrollReveal';
 import { OnboardingPage } from './pages/Onboarding';
 import { HomePage } from './pages/Home';
 import { MarketsPage } from './pages/Markets';
@@ -197,6 +198,51 @@ function SyncIndicator() {
 
 // ── Coque de l'application ───────────────────────────────────────────────────
 
+function ScrollProgress({ refreshKey, hidden }: { refreshKey: string; hidden?: boolean }) {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    const settle = window.setTimeout(update, 350);
+    // La hauteur du document change quand un onglet se remplit ou qu'un chargement se termine.
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => schedule())
+        : null;
+    resizeObserver?.observe(document.body);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.clearTimeout(settle);
+      resizeObserver?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [refreshKey]);
+
+  if (hidden) return null;
+  return (
+    <div className="scroll-progress" aria-hidden>
+      <motion.span
+        className="scroll-progress__bar"
+        style={{ transformOrigin: 'left center' }}
+        animate={{ scaleX: progress }}
+        transition={{ duration: 0.12, ease: 'linear' }}
+      />
+    </div>
+  );
+}
+
 function NotFoundPage() {
   return (
     <div className="page">
@@ -225,6 +271,47 @@ function AppShell() {
   const activeTab = tabOf(route);
   const highlightedTab = activeTabForRoute(route);
   const isDetail = activeTab === null;
+  const previousTabRef = useRef<TabRouteName | null>(activeTab);
+  const animatedTabRef = useRef<TabRouteName | null>(activeTab);
+  const routeRevealKey = `${route.name}-${'id' in route ? route.id : ''}-${'lessonId' in route ? route.lessonId ?? '' : ''}-${'section' in route ? route.section ?? '' : ''}`;
+  useScrollReveal(mainRef, routeRevealKey);
+
+  // Animation de changement d'onglet : glissement directionnel + fondu + léger flou, contenu en cascade.
+  useEffect(() => {
+    if (!activeTab) return;
+    // Un onglet visité pour la première fois n'est monté qu'au rendu suivant (visitedTabs).
+    if (!visitedTabs.includes(activeTab)) return;
+    const previous = previousTabRef.current;
+    if (previous === activeTab && animatedTabRef.current === activeTab) return;
+    previousTabRef.current = activeTab;
+    animatedTabRef.current = activeTab;
+    if (!previous || previous === activeTab) return;
+    if (document.documentElement.dataset.motion === 'reduced') return;
+    const panel = mainRef.current?.querySelector<HTMLElement>('.tab-panel.is-active');
+    if (!panel || typeof panel.animate !== 'function') return;
+    const fromIndex = NAV_ITEMS.findIndex((item) => item.id === previous);
+    const toIndex = NAV_ITEMS.findIndex((item) => item.id === activeTab);
+    const direction = toIndex < fromIndex ? -1 : 1;
+    panel.getAnimations().forEach((animation) => animation.cancel());
+    panel.animate(
+      [
+        { opacity: 0, transform: `translate3d(${direction * 40}px, 8px, 0) scale(0.985)`, filter: 'blur(7px)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)', filter: 'blur(0px)' },
+      ],
+      { duration: 470, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+    );
+    const sections = Array.from(panel.querySelectorAll<HTMLElement>('.page > *')).slice(0, 7);
+    sections.forEach((section, index) => {
+      if (typeof section.animate !== 'function') return;
+      section.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0, 20px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+        ],
+        { duration: 430, delay: 70 + index * 45, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'backwards' },
+      );
+    });
+  }, [activeTab, visitedTabs]);
 
   useEffect(() => {
     if (activeTab && !visitedTabs.includes(activeTab)) {
@@ -301,6 +388,7 @@ function AppShell() {
 
   return (
     <div className={cx('app-shell', route.name === 'lesson' && 'app-shell--immersive')}>
+      <ScrollProgress refreshKey={routeRevealKey} hidden={route.name === 'lesson'} />
       {/* Navigation latérale flottante (tablette / ordinateur) */}
       <motion.aside
         className="nav-rail"

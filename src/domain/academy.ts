@@ -52,7 +52,7 @@ export function getOverallProgress(progress: Record<string, LessonProgress>): Ov
     const stats = getModuleProgress(module.id, progress);
     return stats.total > 0 && stats.completed === stats.total;
   }).length;
-  const levelLabel = completed < 5 ? 'Débutant' : completed < 15 ? 'Intermédiaire' : 'Avancé';
+  const levelLabel = completed < 10 ? 'Débutant' : completed < 40 ? 'Intermédiaire' : completed < 90 ? 'Avancé' : 'Expert';
   return {
     completed,
     total: TOTAL_LESSONS,
@@ -79,7 +79,7 @@ function localDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-/** Série de jours consécutifs avec au moins une leçon terminée (facultatif, sans pression). */
+/** Ancienne série calculée uniquement depuis les leçons terminées (conservée pour compatibilité). */
 export function computeLearningStreak(progress: Record<string, LessonProgress>, now = new Date()): number {
   const activeDays = new Set<string>();
   for (const record of Object.values(progress)) {

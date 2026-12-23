@@ -10,6 +10,7 @@ import type {
   PortfolioSnapshot,
   Position,
   QuoteMode,
+  StreakState,
   TradeReason,
   Transaction,
   UserSettings,
@@ -20,6 +21,7 @@ import {
   SUPPORTED_CURRENCIES,
 } from '../data/assets';
 import { parseDecimalInput } from '../domain/decimal';
+import { deriveStreakFromProgress, normalizeStreak } from '../domain/streak';
 import { formatDuration } from '../domain/format';
 import { parseHexColor, DEFAULT_ACCENT } from '../theme/scheme';
 import { APP_VERSION, BACKUP_SCHEMA_VERSION, createDefaultSettings } from '../state/defaults';
@@ -319,6 +321,14 @@ function validateLessonProgress(raw: unknown): Record<string, LessonProgress> {
   return result;
 }
 
+function validateStreak(raw: unknown, progress: Record<string, LessonProgress>): StreakState {
+  // Sauvegardes antérieures à la série : on la reconstruit depuis les leçons terminées.
+  if (!isRecord(raw)) return deriveStreakFromProgress(progress);
+  const normalized = normalizeStreak(raw);
+  if (!normalized.lastActiveDate && normalized.activeDates.length === 0) return deriveStreakFromProgress(progress);
+  return normalized;
+}
+
 function validateCoachMessages(raw: unknown, index: number): { ok: true; value: CoachMessage } | { ok: false; error: string } {
   if (!isRecord(raw)) return error(`Message TradeCoach n°${index + 1} invalide.`);
   if (typeof raw.id !== 'string' || !raw.id) return error(`Message TradeCoach n°${index + 1} : identifiant manquant.`);
@@ -428,13 +438,15 @@ export function validateBackupData(raw: unknown): BackupDataResult {
   }
   snapshots.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
+  const lessonProgress = validateLessonProgress(raw.lessonProgress);
   const data: AppData = {
     settings,
     portfolio: portfolioResult.value,
     positions,
     transactions,
     journal,
-    lessonProgress: validateLessonProgress(raw.lessonProgress),
+    lessonProgress,
+    streak: validateStreak(raw.streak, lessonProgress),
     favorites,
     coachMessages,
     snapshots,

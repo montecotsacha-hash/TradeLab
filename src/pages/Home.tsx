@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  Flame,
   GraduationCap,
   LineChart,
   Plus,
@@ -26,7 +27,8 @@ import { useUI } from '../state/UIContext';
 import { useMarketData } from '../services/market/MarketDataContext';
 import { valuePortfolio } from '../domain/valuation';
 import { getQuoteStatus } from '../domain/quotes';
-import { getNextLesson, getOverallProgress, computeLearningStreak, countEarnedBadges } from '../domain/academy';
+import { getNextLesson, getOverallProgress, countEarnedBadges } from '../domain/academy';
+import { getStreakSummary } from '../domain/streak';
 import { formatDateLong, formatMoney, formatPercent, formatPrice, formatQuantity, formatRelativeTime, formatSignedMoney, formatTime } from '../domain/format';
 import { navigate, assetRoute, lessonRoute, txRoute, settingsRoute } from '../router';
 import { PriceChart, Sparkline } from '../components/charts';
@@ -139,7 +141,7 @@ export function HomePage() {
   const view = useMemo(() => valuePortfolio(data, quotes, now), [data, quotes, now]);
   const overall = useMemo(() => getOverallProgress(data.lessonProgress), [data.lessonProgress]);
   const nextLesson = useMemo(() => getNextLesson(data.lessonProgress), [data.lessonProgress]);
-  const streak = useMemo(() => computeLearningStreak(data.lessonProgress), [data.lessonProgress]);
+  const streak = useMemo(() => getStreakSummary(data.streak), [data.streak]);
   const badges = useMemo(() => countEarnedBadges(data.lessonProgress), [data.lessonProgress]);
   const recentTransactions = data.transactions.slice(0, 5);
   const currency = data.portfolio.currency;
@@ -319,8 +321,11 @@ export function HomePage() {
               </p>
             </div>
             <div className="home-progress__meta">
-              {streak > 0 ? (
-                <span className="meta-pill"><Sparkles size={14} aria-hidden /> Série : {streak} jour{streak > 1 ? 's' : ''}</span>
+              {streak.current > 0 ? (
+                <span className={cx('meta-pill', 'meta-pill--streak', streak.atRisk && 'is-risk')}>
+                  <Flame size={14} aria-hidden fill="currentColor" /> Série : {streak.current} jour{streak.current > 1 ? 's' : ''}
+                  {streak.activeToday ? ' · validée' : ' · à entretenir'}
+                </span>
               ) : null}
               <span className="meta-pill"><Sparkles size={14} aria-hidden /> {badges} badge{badges > 1 ? 's' : ''}</span>
             </div>
