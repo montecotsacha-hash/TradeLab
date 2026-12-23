@@ -22,11 +22,7 @@ a,
 /* ── Mode installé (standalone / minimal-ui) ───────────────── */
 
 html[data-display-mode='standalone'] .app-body {
-  padding-top: calc(14px + env(safe-area-inset-top, 0px));
-}
-
-html[data-display-mode='standalone'] .topbar {
-  top: calc(6px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 html[data-display-mode='standalone'] .nav-rail {
@@ -52,7 +48,7 @@ html[data-display-mode='standalone'] .nav-rail {
   background: var(--md-primary-container);
   border: 1px solid color-mix(in srgb, var(--md-primary) 22%, transparent);
   box-shadow: var(--elev-1);
-  animation: tl-banner-in 320ms var(--ease-spring);
+  animation: none;
 }
 
 .install-banner__icon {
@@ -129,7 +125,7 @@ html[data-display-mode='standalone'] .nav-rail {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(var(--bottom-nav-h) + 26px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--bottom-nav-h) + 14px + env(safe-area-inset-bottom, 0px));
   z-index: 210;
   max-width: 520px;
   margin-inline: auto;
@@ -142,8 +138,8 @@ html[data-display-mode='standalone'] .nav-rail {
   background: color-mix(in srgb, var(--md-primary-container) 94%, var(--md-surface));
   color: var(--md-on-primary-container);
   border: 1px solid color-mix(in srgb, var(--md-primary) 30%, transparent);
-  box-shadow: var(--elev-3);
-  animation: tl-banner-in 320ms var(--ease-spring);
+  box-shadow: var(--elev-2);
+  animation: none;
 }
 
 .update-banner__icon {
@@ -277,8 +273,6 @@ html[data-display-mode='standalone'] .nav-rail {
   color: var(--md-on-surface);
   border: 1px solid var(--md-outline-variant);
   box-shadow: var(--elev-2);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   pointer-events: none;
   will-change: transform, opacity;
   font-size: 12px;
@@ -324,7 +318,7 @@ html[data-display-mode='standalone'] .nav-rail {
   border: 1px solid color-mix(in srgb, var(--md-tertiary) 26%, transparent);
   font-size: 12.5px;
   line-height: 1.45;
-  animation: tl-banner-in 260ms var(--ease-spring);
+  animation: none;
 }
 
 .offline-bar svg {

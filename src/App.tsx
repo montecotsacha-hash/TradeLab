@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { MotionConfig, motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -24,7 +24,6 @@ import { MarketDataProvider, useMarketData } from './services/market/MarketDataC
 import { buildMaterialScheme, applySchemeToDocument } from './theme/scheme';
 import { assetRoute, lessonRoute, navigate, parseRoute, routeTitle, settingsRoute, tabOf, useRoute, type Route, type TabRouteName } from './router';
 import { useDerivedNotifications } from './hooks/useNotifications';
-import { useScrollReveal } from './hooks/useScrollReveal';
 import { usePullToRefresh, useTabSwipe } from './hooks/useNativeGestures';
 import { haptic, setHapticsEnabled } from './services/native';
 import { stepTab } from './services/gestures';
@@ -210,51 +209,6 @@ function SyncIndicator() {
 
 // ── Coque de l'application ───────────────────────────────────────────────────
 
-function ScrollProgress({ refreshKey, hidden }: { refreshKey: string; hidden?: boolean }) {
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0);
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    const settle = window.setTimeout(update, 350);
-    // La hauteur du document change quand un onglet se remplit ou qu'un chargement se termine.
-    const resizeObserver =
-      typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => schedule())
-        : null;
-    resizeObserver?.observe(document.body);
-    return () => {
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      window.clearTimeout(settle);
-      resizeObserver?.disconnect();
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [refreshKey]);
-
-  if (hidden) return null;
-  return (
-    <div className="scroll-progress" aria-hidden>
-      <motion.span
-        className="scroll-progress__bar"
-        style={{ transformOrigin: 'left center' }}
-        animate={{ scaleX: progress }}
-        transition={{ duration: 0.12, ease: 'linear' }}
-      />
-    </div>
-  );
-}
-
 function NotFoundPage() {
   return (
     <div className="page">
@@ -279,52 +233,10 @@ function AppShell() {
     const initial = activeTabForRoute(parseRoute(typeof window !== 'undefined' ? window.location.hash : '#/home'));
     return initial ? [initial] : [];
   });
-  const mainRef = useRef<HTMLElement>(null);
 
   const activeTab = tabOf(route);
   const highlightedTab = activeTabForRoute(route);
   const isDetail = activeTab === null;
-  const previousTabRef = useRef<TabRouteName | null>(activeTab);
-  const animatedTabRef = useRef<TabRouteName | null>(activeTab);
-  const routeRevealKey = `${route.name}-${'id' in route ? route.id : ''}-${'lessonId' in route ? route.lessonId ?? '' : ''}-${'section' in route ? route.section ?? '' : ''}`;
-  useScrollReveal(mainRef, routeRevealKey);
-
-  // Animation de changement d'onglet : glissement directionnel + fondu + léger flou, contenu en cascade.
-  useEffect(() => {
-    if (!activeTab) return;
-    // Un onglet visité pour la première fois n'est monté qu'au rendu suivant (visitedTabs).
-    if (!visitedTabs.includes(activeTab)) return;
-    const previous = previousTabRef.current;
-    if (previous === activeTab && animatedTabRef.current === activeTab) return;
-    previousTabRef.current = activeTab;
-    animatedTabRef.current = activeTab;
-    if (!previous || previous === activeTab) return;
-    if (document.documentElement.dataset.motion === 'reduced') return;
-    const panel = mainRef.current?.querySelector<HTMLElement>('.tab-panel.is-active');
-    if (!panel || typeof panel.animate !== 'function') return;
-    const fromIndex = NAV_ITEMS.findIndex((item) => item.id === previous);
-    const toIndex = NAV_ITEMS.findIndex((item) => item.id === activeTab);
-    const direction = toIndex < fromIndex ? -1 : 1;
-    panel.getAnimations().forEach((animation) => animation.cancel());
-    panel.animate(
-      [
-        { opacity: 0, transform: `translate3d(${direction * 40}px, 8px, 0) scale(0.985)`, filter: 'blur(7px)' },
-        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)', filter: 'blur(0px)' },
-      ],
-      { duration: 470, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
-    );
-    const sections = Array.from(panel.querySelectorAll<HTMLElement>('.page > *')).slice(0, 7);
-    sections.forEach((section, index) => {
-      if (typeof section.animate !== 'function') return;
-      section.animate(
-        [
-          { opacity: 0, transform: 'translate3d(0, 20px, 0)' },
-          { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-        ],
-        { duration: 430, delay: 70 + index * 45, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'backwards' },
-      );
-    });
-  }, [activeTab, visitedTabs]);
 
   useEffect(() => {
     if (activeTab && !visitedTabs.includes(activeTab)) {
@@ -378,35 +290,6 @@ function AppShell() {
   const showDemoBadge = ready && providerInfo.isDemo;
   const showLiveBadge = ready && !providerInfo.isDemo;
 
-  // Effet ripple Material You sur tous les boutons de l'application.
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      if (document.documentElement.dataset.motion === 'reduced') return;
-      const origin = event.target instanceof Element ? event.target : null;
-      const target = origin?.closest<HTMLElement>('button, [data-ripple]');
-      if (!target || (target instanceof HTMLButtonElement && target.disabled) || target.getAttribute('aria-disabled') === 'true') return;
-      // Les nœuds du parcours Academy ont déjà leur propre animation et un halo débordant.
-      if (target.classList.contains('duo-node')) return;
-      const rect = target.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-      const size = Math.max(rect.width, rect.height) * 2.2;
-      const ripple = document.createElement('span');
-      ripple.className = 'tl-ripple';
-      ripple.style.width = `${size}px`;
-      ripple.style.height = `${size}px`;
-      ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
-      ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
-      target.classList.add('tl-ripple-host');
-      target.appendChild(ripple);
-      const cleanup = () => ripple.remove();
-      ripple.addEventListener('animationend', cleanup, { once: true });
-      window.setTimeout(cleanup, 800);
-    };
-    document.addEventListener('pointerdown', onPointerDown, { passive: true });
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, []);
-
   const detailContent = (() => {
     switch (route.name) {
       case 'asset':
@@ -428,31 +311,23 @@ function AppShell() {
 
   return (
     <div className={cx('app-shell', route.name === 'lesson' && 'app-shell--immersive')}>
-      <ScrollProgress refreshKey={routeRevealKey} hidden={route.name === 'lesson'} />
       <PullRefreshIndicator distance={pullRefreshDistance} refreshing={pullRefreshing} />
-      {/* Navigation latérale flottante (tablette / ordinateur) */}
-      <motion.aside
-        className="nav-rail"
-        aria-label="Navigation principale"
-        initial={{ x: -90, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 240, damping: 26 }}
-      >
-        <motion.button
+      {/* Navigation latérale (tablette / ordinateur) */}
+      <aside className="nav-rail" aria-label="Navigation principale">
+        <button
           type="button"
           className="nav-rail__brand"
           onClick={() => navigate('/home')}
           aria-label="TradeLab — Accueil"
-          whileTap={{ scale: 0.88, rotate: -8 }}
         >
           <BrandMark size={42} />
-        </motion.button>
+        </button>
         <nav className="nav-rail__nav">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = highlightedTab === item.id;
             return (
-              <motion.button
+              <button
                 key={item.id}
                 type="button"
                 className={cx('nav-rail__item', active && 'is-active')}
@@ -461,68 +336,40 @@ function AppShell() {
                   haptic('tap');
                   navigate(`/${item.id}`);
                 }}
-                whileTap={{ scale: 0.9 }}
               >
                 <span className="nav-rail__pill" aria-hidden>
-                  {active ? (
-                    <motion.span
-                      layoutId="rail-active-pill"
-                      className="nav-indicator"
-                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                    />
-                  ) : null}
-                  <motion.span
-                    className="nav-rail__icon"
-                    animate={
-                      active
-                        ? { scale: 1.14, y: -1, rotate: [0, -12, 10, 0] }
-                        : { scale: 1, y: 0, rotate: 0 }
-                    }
-                    transition={{ type: 'spring', stiffness: 480, damping: 16 }}
-                  >
+                  <span className="nav-rail__icon">
                     <Icon size={22} strokeWidth={active ? 2.6 : 2} />
-                  </motion.span>
+                  </span>
                 </span>
                 <span className="nav-rail__label">{item.label}</span>
-              </motion.button>
+              </button>
             );
           })}
         </nav>
         <div className="nav-rail__foot">
-          <motion.button
+          <button
             type="button"
             className={cx('nav-rail__item nav-rail__item--small', route.name === 'coach' && 'is-active')}
             onClick={() => navigate('/academy/coach')}
-            whileTap={{ scale: 0.9 }}
           >
             <span className="nav-rail__pill" aria-hidden>
-              {route.name === 'coach' ? (
-                <motion.span layoutId="rail-active-pill" className="nav-indicator" transition={{ type: 'spring', stiffness: 460, damping: 34 }} />
-              ) : null}
-              <motion.span className="nav-rail__icon" animate={{ rotate: route.name === 'coach' ? [0, -14, 14, 0] : 0, scale: route.name === 'coach' ? 1.12 : 1 }}>
-                <Sparkles size={20} />
-              </motion.span>
+              <span className="nav-rail__icon"><Sparkles size={20} /></span>
             </span>
             <span className="nav-rail__label">Coach</span>
-          </motion.button>
-          <motion.button
+          </button>
+          <button
             type="button"
             className={cx('nav-rail__item nav-rail__item--small', route.name === 'settings' && 'is-active')}
             onClick={() => navigate('/settings')}
-            whileTap={{ scale: 0.9 }}
           >
             <span className="nav-rail__pill" aria-hidden>
-              {route.name === 'settings' ? (
-                <motion.span layoutId="rail-active-pill" className="nav-indicator" transition={{ type: 'spring', stiffness: 460, damping: 34 }} />
-              ) : null}
-              <motion.span className="nav-rail__icon" animate={{ rotate: route.name === 'settings' ? 90 : 0, scale: route.name === 'settings' ? 1.12 : 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>
-                <Settings size={20} />
-              </motion.span>
+              <span className="nav-rail__icon"><Settings size={20} /></span>
             </span>
             <span className="nav-rail__label">Réglages</span>
-          </motion.button>
+          </button>
         </div>
-      </motion.aside>
+      </aside>
 
       <div className="app-body">
         {/* Barre supérieure */}
@@ -570,7 +417,7 @@ function AppShell() {
 
         <OfflineBar />
 
-        <main id="main" className="app-main" ref={mainRef}>
+        <main id="main" className="app-main">
           {/* Pages d'onglets conservées montées pour préserver leur état */}
           {visitedTabs.map((tab) => (
             <div key={tab} className={cx('tab-panel', activeTab === tab && 'is-active')} hidden={activeTab !== tab}>
@@ -582,15 +429,12 @@ function AppShell() {
             </div>
           ))}
           {isDetail ? (
-            <motion.div
+            <div
               key={`detail-${route.name}-${'id' in route ? route.id : ''}-${'section' in route ? route.section ?? '' : ''}-${'lessonId' in route ? route.lessonId ?? '' : ''}`}
               className="detail-panel"
-              initial={{ opacity: 0, y: 18, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.8 }}
             >
               {detailContent}
-            </motion.div>
+            </div>
           ) : null}
         </main>
       </div>
@@ -604,7 +448,7 @@ function AppShell() {
           const Icon = item.icon;
           const active = highlightedTab === item.id;
           return (
-            <motion.button
+            <button
               key={item.id}
               type="button"
               className={cx('bottom-nav__item', active && 'is-active')}
@@ -614,30 +458,14 @@ function AppShell() {
                 haptic('tap');
                 navigate(`/${item.id}`);
               }}
-              whileTap={{ scale: 0.86 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 22 }}
             >
               <span className="bottom-nav__pill" aria-hidden>
-                <motion.span
-                  className="bottom-nav__icon"
-                  animate={
-                    active
-                      ? { scale: [1, 1.28, 1.12], y: [0, -5, -2], rotate: [0, -12, 8, 0] }
-                      : { scale: 1, y: 0, rotate: 0 }
-                  }
-                  transition={{ duration: 0.5, ease: [0.2, 0, 0, 1] }}
-                >
+                <span className="bottom-nav__icon">
                   <Icon size={21} strokeWidth={active ? 2.6 : 2} />
-                </motion.span>
+                </span>
               </span>
-              <motion.span
-                className="bottom-nav__label"
-                animate={{ opacity: active ? 1 : 0.8, scale: active ? 1.04 : 1 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 24 }}
-              >
-                {item.label}
-              </motion.span>
-            </motion.button>
+              <span className="bottom-nav__label">{item.label}</span>
+            </button>
           );
         })}
       </nav>

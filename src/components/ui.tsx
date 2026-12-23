@@ -194,7 +194,7 @@ export function SegmentedButtons<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
           >
-            {active ? <motion.span layoutId="segmented-indicator" className="segmented__indicator" aria-hidden /> : null}
+            {active ? <span className="segmented__indicator" aria-hidden /> : null}
             {Icon ? <Icon size={16} aria-hidden /> : null}
             <span>{option.label}</span>
           </button>

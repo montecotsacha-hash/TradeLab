@@ -3,7 +3,7 @@ import { DEFAULT_ACCENT } from '../theme/scheme';
 import { createEmptyStreak } from '../domain/streak';
 
 export const APP_NAME = 'TradeLab';
-export const APP_VERSION = '1.6.1';
+export const APP_VERSION = '1.7.0';
 export const BACKUP_SCHEMA_VERSION = 1;
 export const APP_REPO_URL = 'https://github.com/montecotsacha-hash/TradeLab';
 

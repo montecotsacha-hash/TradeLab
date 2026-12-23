@@ -25,6 +25,7 @@ import { deriveStreakFromProgress, normalizeStreak } from '../domain/streak';
 import { formatDuration } from '../domain/format';
 import { parseHexColor, DEFAULT_ACCENT } from '../theme/scheme';
 import { APP_VERSION, BACKUP_SCHEMA_VERSION, createDefaultSettings } from '../state/defaults';
+import { saveTextFileToDevice } from './native';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -500,7 +501,8 @@ export function downloadBlob(filename: string, blob: Blob): void {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  // Laisse au navigateur le temps de lire le fichier avant de libérer l'URL.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function dateStamp(date = new Date()): string {
@@ -510,10 +512,15 @@ export function dateStamp(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function downloadBackup(data: AppData): void {
+export type ExportOutcome = 'saved' | 'downloaded';
+
+export function downloadBackup(data: AppData): ExportOutcome {
   const backup = buildBackupFile(data);
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
-  downloadBlob(`tradelab-sauvegarde-${dateStamp()}.json`, blob);
+  const json = JSON.stringify(backup, null, 2);
+  const filename = `tradelab-sauvegarde-${dateStamp()}.json`;
+  if (saveTextFileToDevice(filename, 'application/json', json)) return 'saved';
+  downloadBlob(filename, new Blob([json], { type: 'application/json;charset=utf-8' }));
+  return 'downloaded';
 }
 
 // ── Export CSV du journal ───────────────────────────────────────────────────
@@ -619,8 +626,10 @@ export function buildJournalCsv(
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-export function downloadJournalCsv(transactions: Transaction[], journal: JournalEntry[]): void {
+export function downloadJournalCsv(transactions: Transaction[], journal: JournalEntry[]): ExportOutcome {
   const csv = buildJournalCsv(transactions, journal);
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  downloadBlob(`tradelab-journal-${dateStamp()}.csv`, blob);
+  const filename = `tradelab-journal-${dateStamp()}.csv`;
+  if (saveTextFileToDevice(filename, 'text/csv', csv)) return 'saved';
+  downloadBlob(filename, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  return 'downloaded';
 }

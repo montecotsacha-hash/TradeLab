@@ -4,6 +4,60 @@
 
 /* ── Journal ───────────────────────────────────────────────── */
 
+.journal-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+
+.journal-summary__item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.journal-summary__item span {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+
+.journal-summary__item strong {
+  font-size: clamp(17px, 4vw, 22px);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .journal-summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .journal-summary__item:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.journal-card--simple .journal-card__main {
+  gap: 8px;
+  padding: 12px 34px 12px 12px;
+}
+
+.journal-card--simple .journal-card__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-left: 48px;
+}
+
+.journal-card--simple .journal-card__summary strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .journal-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -194,15 +248,12 @@
   background: var(--md-surface-container-low);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-outline-variant) 45%, transparent);
   overflow: hidden;
-  transition:
-    background-color var(--dur-2),
-    box-shadow var(--dur-2),
-    transform var(--dur-2);
+  transition: background-color 150ms ease;
 }
 
 .journal-card:hover {
   background: var(--md-surface-container);
-  box-shadow: var(--elev-2);
+  box-shadow: none;
 }
 
 .journal-card__main {
@@ -300,7 +351,6 @@
 
 .journal-card:hover .journal-card__chevron {
   color: var(--md-primary);
-  transform: translate(2px, -50%);
 }
 
 /* ── Détail d'une opération ────────────────────────────────── */
@@ -2109,30 +2159,15 @@
 /* ── Paramètres ────────────────────────────────────────────── */
 
 .settings-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-@media (min-width: 980px) {
-  .settings-layout {
-    grid-template-columns: 216px minmax(0, 1fr);
-    align-items: start;
-  }
-  .settings-nav {
-    position: sticky;
-    top: 88px;
-    flex-direction: column;
-    overflow: visible;
-  }
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .settings-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
 }
 
 .settings-nav::-webkit-scrollbar {
@@ -2166,13 +2201,6 @@
   font-weight: 600;
 }
 
-@media (min-width: 980px) {
-  .settings-nav__item {
-    border-radius: 16px;
-    padding: 11px 14px;
-  }
-}
-
 .settings-content {
   display: flex;
   flex-direction: column;
@@ -2184,7 +2212,10 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  scroll-margin-top: 84px;
+}
+
+.settings-card[hidden] {
+  display: none !important;
 }
 
 .settings-card__head {

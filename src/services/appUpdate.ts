@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../state/defaults';
+import { hasNativeBridge, openExternalUrl } from './native';
 import {
   APP_UPDATE_CHECK_INTERVAL_MS,
   buildUpdateInfo,
@@ -13,6 +14,7 @@ export type AppUpdateCheckResult = 'update' | 'current' | 'offline' | 'error' | 
 
 const REPO = 'montecotsacha-hash/TradeLab';
 const LATEST_RELEASE_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+const RELEASES_URL = `https://api.github.com/repos/${REPO}/releases?per_page=1`;
 
 let store = createAppUpdateStore();
 let initStarted = false;
@@ -34,12 +36,23 @@ export function __resetAppUpdateForTests(): void {
   store = createAppUpdateStore();
 }
 
-export async function fetchLatestRelease(fetchImpl: typeof fetch = fetch): Promise<GitHubRelease> {
-  const response = await fetchImpl(LATEST_RELEASE_URL, {
+async function fetchJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
+  const response = await fetchImpl(url, {
     headers: { Accept: 'application/vnd.github+json' },
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()) as GitHubRelease;
+  return response.json();
+}
+
+export async function fetchLatestRelease(fetchImpl: typeof fetch = fetch): Promise<GitHubRelease> {
+  try {
+    return (await fetchJson(LATEST_RELEASE_URL, fetchImpl)) as GitHubRelease;
+  } catch (first) {
+    // Si « latest » échoue (release sans tag stable, limite…), on lit la liste des releases.
+    const list = await fetchJson(RELEASES_URL, fetchImpl);
+    if (Array.isArray(list) && list.length > 0) return list[0] as GitHubRelease;
+    throw first;
+  }
 }
 
 export async function checkForAppUpdate(
@@ -65,32 +78,19 @@ export async function checkForAppUpdate(
   }
 }
 
-export async function applyAppUpdate(): Promise<'downloading' | 'opened' | 'unavailable' | 'error'> {
+/**
+ * Lance le téléchargement de l'APK de la nouvelle version.
+ * Dans l'application Android, le pont natif ouvre le navigateur système
+ * (téléchargement fiable). Sur le web, un nouvel onglet ouvre le fichier.
+ */
+export async function applyAppUpdate(): Promise<'opened' | 'unavailable' | 'error'> {
   const info = store.getSnapshot().info as AppUpdateInfo | null;
   if (!info) return 'unavailable';
-  const url = info.apkUrl ?? info.downloadUrl;
+  // Dans l'APK Android on télécharge l'APK ; sur le web on ouvre la page de la release.
+  const url = hasNativeBridge() ? (info.apkUrl ?? info.downloadUrl) : info.downloadUrl;
   if (!url) return 'unavailable';
-  try {
-    const response = await fetch(url, { mode: 'cors' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const blob = await response.blob();
-    const objectUrl = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = objectUrl;
-    anchor.download = info.apkUrl ? `TradeLab-${info.version}.apk` : 'TradeLab-mise-a-jour';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-    return 'downloading';
-  } catch {
-    try {
-      window.open(url, '_blank', 'noopener');
-      return 'opened';
-    } catch {
-      return 'error';
-    }
-  }
+  const outcome = openExternalUrl(url);
+  return outcome === 'error' ? 'error' : 'opened';
 }
 
 export function initAppUpdate(): void {
@@ -106,11 +106,12 @@ export function initAppUpdate(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') autoCheck();
   });
+  window.addEventListener('online', () => autoCheck());
   window.setInterval(() => {
     if (document.visibilityState === 'visible') autoCheck();
   }, Math.min(APP_UPDATE_CHECK_INTERVAL_MS, 10 * 60 * 1000));
 
   window.setTimeout(() => {
     if (document.visibilityState === 'visible') autoCheck();
-  }, 5000);
+  }, 1500);
 }

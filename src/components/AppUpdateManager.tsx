@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download, RefreshCw, X } from 'lucide-react';
 import { applyAppUpdate } from '../services/appUpdate';
+import { hasNativeBridge } from '../services/native';
 import { useAppUpdateState } from '../hooks/useNativeState';
 import { useUI } from '../state/UIContext';
 
@@ -14,18 +15,20 @@ export function AppUpdateManager() {
     if (!update.available) setDismissed(false);
   }, [update.available]);
 
-  if (!update.available || update.dismissed || dismissed || !update.info) return null;
+  // Le bandeau de release concerne l'APK Android ; la PWA a son propre bandeau de mise à jour.
+  if (!hasNativeBridge() || !update.available || update.dismissed || dismissed || !update.info) return null;
 
   const handleUpdate = async () => {
     setBusy(true);
     try {
       const outcome = await applyAppUpdate();
-      if (outcome === 'downloading') {
-        showToast('Téléchargement de la mise à jour lancé. Installez-la quand elle est prête.', 'success');
-      } else if (outcome === 'opened') {
-        showToast('Page de téléchargement ouverte.', 'info');
-      } else {
+      if (outcome === 'opened') {
+        showToast('Téléchargement de la mise à jour ouvert. Installez le fichier une fois prêt.', 'success');
+        setDismissed(true);
+      } else if (outcome === 'unavailable') {
         showToast('Mise à jour indisponible pour le moment.', 'info');
+      } else {
+        showToast('Impossible d’ouvrir le téléchargement. Ouvrez la page GitHub de la version.', 'error');
       }
     } finally {
       setBusy(false);

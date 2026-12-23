@@ -91,6 +91,59 @@ export function canVibrate(input: { enabled: boolean; hasVibrate: boolean }): bo
   return input.enabled && input.hasVibrate;
 }
 
+interface TradeLabNativeBridge {
+  openExternal?: (url: string) => void;
+  saveTextFile?: (filename: string, mimeType: string, content: string) => boolean;
+}
+
+/** Pont JavaScript vers l'application Android (défini dans MainActivity.java). */
+function getNativeBridge(): TradeLabNativeBridge | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as unknown as { TradeLabNative?: TradeLabNativeBridge }).TradeLabNative;
+  return bridge && typeof bridge === 'object' ? bridge : null;
+}
+
+/** Vrai dans l'application Android (pont natif disponible). */
+export function hasNativeBridge(): boolean {
+  return getNativeBridge() !== null;
+}
+
+/** Ouvre une URL hors de l'application (navigateur système sur Android). */
+export function openExternalUrl(url: string): 'native' | 'opened' | 'error' {
+  const bridge = getNativeBridge();
+  if (bridge && typeof bridge.openExternal === 'function') {
+    try {
+      bridge.openExternal(url);
+      return 'native';
+    } catch {
+      // Le pont a échoué : on tente l'ouverture web ci-dessous.
+    }
+  }
+  if (typeof document !== 'undefined') {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    return 'opened';
+  }
+  return 'error';
+}
+
+/** Enregistre un fichier texte sur l'appareil via le pont Android. */
+export function saveTextFileToDevice(filename: string, mimeType: string, content: string): boolean {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.saveTextFile !== 'function') return false;
+  try {
+    return bridge.saveTextFile(filename, mimeType, content) === true;
+  } catch {
+    return false;
+  }
+}
+
 let hapticsEnabled = true;
 
 export function setHapticsEnabled(enabled: boolean): void {

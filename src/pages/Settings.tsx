@@ -40,7 +40,7 @@ import { useUI } from '../state/UIContext';
 import { useNativeState, usePwaState, useAppUpdateState } from '../hooks/useNativeState';
 import { applyPwaUpdate, checkForUpdate } from '../services/pwa';
 import { applyAppUpdate, checkForAppUpdate, getAppUpdateSnapshot } from '../services/appUpdate';
-import { getInstallInstructions, haptic, promptInstall, resetInstallBannerDismissal, setHapticsEnabled } from '../services/native';
+import { getInstallInstructions, haptic, hasNativeBridge, promptInstall, resetInstallBannerDismissal, setHapticsEnabled } from '../services/native';
 import {
   computeStoragePercent,
   formatBytes,
@@ -152,13 +152,8 @@ export function SettingsPage({ section }: { section: string | null }) {
   }, []);
 
   useEffect(() => {
-    if (!section) return;
-    if ((SECTIONS as { id: string }[]).some((item) => item.id === section)) {
+    if (section && (SECTIONS as { id: string }[]).some((item) => item.id === section)) {
       setActiveSection(section as SectionId);
-      const timer = window.setTimeout(() => {
-        document.getElementById(`settings-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 120);
-      return () => window.clearTimeout(timer);
     }
   }, [section]);
 
@@ -168,7 +163,11 @@ export function SettingsPage({ section }: { section: string | null }) {
     setLevel(data.settings.level);
     setMarkets(data.settings.interestedMarkets);
     setGoals(data.settings.learningGoals);
-    setAccentInput(data.settings.accentColor);
+    setAccentInput((previous) => {
+      const previousHex = parseHexColor(previous);
+      if (previousHex && previousHex.toUpperCase() === data.settings.accentColor.toUpperCase()) return previous;
+      return data.settings.accentColor;
+    });
     setCurrencyChoice(data.settings.currency);
   }, [data.settings.name, data.settings.level, data.settings.interestedMarkets, data.settings.learningGoals, data.settings.accentColor, data.settings.currency]);
 
@@ -180,7 +179,6 @@ export function SettingsPage({ section }: { section: string | null }) {
 
   const goToSection = (id: SectionId) => {
     setActiveSection(id);
-    document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const toggleMarket = (category: AssetCategory) => {
@@ -284,8 +282,11 @@ export function SettingsPage({ section }: { section: string | null }) {
   };
 
   const handleExportJson = () => {
-    downloadBackup(data);
-    showToast('Export JSON complet téléchargé.', 'success');
+    const result = downloadBackup(data);
+    showToast(
+      result === 'saved' ? 'Sauvegarde JSON enregistrée dans Téléchargements.' : 'Export JSON complet téléchargé.',
+      'success',
+    );
   };
 
   const handleExportCsv = () => {
@@ -293,8 +294,11 @@ export function SettingsPage({ section }: { section: string | null }) {
       showToast('Aucune opération à exporter dans le journal.', 'info');
       return;
     }
-    downloadJournalCsv(data.transactions, data.journal);
-    showToast('Export CSV du journal téléchargé.', 'success');
+    const result = downloadJournalCsv(data.transactions, data.journal);
+    showToast(
+      result === 'saved' ? 'Journal exporté dans Téléchargements.' : 'Export CSV du journal téléchargé.',
+      'success',
+    );
   };
 
   const handleSendMagicLink = async () => {
@@ -349,22 +353,26 @@ export function SettingsPage({ section }: { section: string | null }) {
     setCheckingUpdate(true);
     setUpdateMessage(null);
     try {
-      const pwaResult = await checkForUpdate();
-      const releaseResult = await checkForAppUpdate();
-      const releaseInfo = getAppUpdateSnapshot().info;
+      const nativeApp = hasNativeBridge();
+      const pwaResult = nativeApp ? 'unsupported' : await checkForUpdate();
+      const releaseResult = nativeApp ? await checkForAppUpdate() : 'unsupported';
+      const snapshot = getAppUpdateSnapshot();
+      const releaseInfo = snapshot.info;
       if (releaseResult === 'update' && releaseInfo) {
-        setUpdateMessage({ tone: 'success', text: `Nouvelle version ${releaseInfo.version} disponible. Mettez à jour sans quitter l’application.` });
+        setUpdateMessage({ tone: 'success', text: `Nouvelle version ${releaseInfo.version} disponible. Touchez « Mettre à jour » pour la télécharger.` });
         showToast('Nouvelle version disponible.', 'success');
       } else if (pwaResult === 'update') {
         setUpdateMessage({ tone: 'success', text: 'Une nouvelle version est prête. Redémarrez l’application pour l’installer.' });
         showToast('Mise à jour prête.', 'success');
-      } else if (pwaResult === 'current' && releaseResult === 'current') {
-        setUpdateMessage({ tone: 'info', text: 'TradeLab est à jour.' });
-        showToast('TradeLab est à jour.', 'success');
       } else if (pwaResult === 'offline' || releaseResult === 'offline') {
         setUpdateMessage({ tone: 'warning', text: 'Vérification impossible hors ligne. Réessayez une fois reconnecté.' });
+      } else if (releaseResult === 'current' || pwaResult === 'current') {
+        setUpdateMessage({ tone: 'info', text: 'TradeLab est à jour.' });
+        showToast('TradeLab est à jour.', 'success');
+      } else if (releaseResult === 'error' || snapshot.error) {
+        setUpdateMessage({ tone: 'warning', text: 'Vérification impossible pour le moment. Vérifiez votre connexion puis réessayez.' });
       } else {
-        setUpdateMessage({ tone: 'info', text: 'La vérification sera disponible une fois l’application installée ou le service worker actif (version publiée en HTTPS).' });
+        setUpdateMessage({ tone: 'info', text: 'Vérification des mises à jour indisponible sur cet appareil.' });
       }
     } finally {
       setCheckingUpdate(false);
@@ -423,16 +431,18 @@ export function SettingsPage({ section }: { section: string | null }) {
       {storageWarning ? <Callout tone="error" title="Stockage local">{storageWarning}</Callout> : null}
 
       <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Sections des paramètres">
+        <nav className="settings-nav" role="tablist" aria-label="Sections des paramètres">
           {SECTIONS.map((item) => {
             const Icon = item.icon;
             return (
               <button
                 key={item.id}
                 type="button"
+                role="tab"
                 className={cx('settings-nav__item', activeSection === item.id && 'is-active')}
                 onClick={() => goToSection(item.id)}
-                aria-current={activeSection === item.id ? 'true' : undefined}
+                aria-selected={activeSection === item.id}
+                aria-controls={`settings-${item.id}`}
               >
                 <Icon size={18} aria-hidden />
                 <span>{item.label}</span>
@@ -443,7 +453,7 @@ export function SettingsPage({ section }: { section: string | null }) {
 
         <div className="settings-content">
           {/* Profil */}
-          <Card variant="filled" className="settings-card" id="settings-profile">
+          <Card variant="filled" className="settings-card" id="settings-profile" hidden={activeSection !== 'profile'} role="tabpanel">
             <div className="settings-card__head">
               <span className="settings-card__icon" aria-hidden><User size={20} /></span>
               <div>
@@ -485,7 +495,7 @@ export function SettingsPage({ section }: { section: string | null }) {
           </Card>
 
           {/* Devise */}
-          <Card variant="filled" className="settings-card" id="settings-currency">
+          <Card variant="filled" className="settings-card" id="settings-currency" hidden={activeSection !== 'currency'} role="tabpanel">
             <div className="settings-card__head">
               <span className="settings-card__icon" aria-hidden><ArrowRightLeft size={20} /></span>
               <div>
@@ -516,7 +526,7 @@ export function SettingsPage({ section }: { section: string | null }) {
           </Card>
 
           {/* Apparence */}
-          <Card variant="filled" className="settings-card" id="settings-appearance">
+          <Card variant="filled" className="settings-card" id="settings-appearance" hidden={activeSection !== 'appearance'} role="tabpanel">
             <div className="settings-card__head">
               <span className="settings-card__icon" aria-hidden><Palette size={20} /></span>
               <div>
@@ -608,7 +618,7 @@ export function SettingsPage({ section }: { section: string | null }) {
           </Card>
 
           {/* Application (PWA / comportement natif) */}
-          <Card variant="filled" className="settings-card" id="settings-app">
+          <Card variant="filled" className="settings-card" id="settings-app" hidden={activeSection !== 'app'} role="tabpanel">
             <div className="settings-card__head">
               <span className="settings-card__icon" aria-hidden><Smartphone size={20} /></span>
               <div>
@@ -679,12 +689,14 @@ export function SettingsPage({ section }: { section: string | null }) {
             {appUpdate.available && appUpdate.info ? (
               <div className="settings-app-update">
                 <Callout tone="success" title={`Nouvelle version ${appUpdate.info.version}`}>
-                  Mettez à jour TradeLab sans quitter l’application.
+                  {hasNativeBridge()
+                    ? 'Téléchargez la nouvelle version de l’application.'
+                    : 'Une nouvelle version est disponible sur GitHub.'}
                 </Callout>
                 <Button variant="filled" icon={Download} onClick={() => void applyAppUpdate().then((outcome) => {
-                  if (outcome === 'downloading') showToast('Téléchargement lancé.', 'success');
-                  else if (outcome === 'opened') showToast('Page de téléchargement ouverte.', 'info');
-                  else showToast('Mise à jour indisponible.', 'info');
+                  if (outcome === 'opened') showToast('Téléchargement ouvert. Installez le fichier une fois prêt.', 'success');
+                  else if (outcome === 'unavailable') showToast('Mise à jour indisponible.', 'info');
+                  else showToast('Impossible d’ouvrir le téléchargement.', 'error');
                 })}>
                   Mettre à jour
                 </Button>
@@ -711,7 +723,7 @@ export function SettingsPage({ section }: { section: string | null }) {
           </Card>
 
           {/* Données */}
-          <Card variant="filled" className="settings-card" id="settings-data">
+          <Card variant="filled" className="settings-card" id="settings-data" hidden={activeSection !== 'data'} role="tabpanel">
             <div className="settings-card__head">
               <span className="settings-card__icon" aria-hidden><Database size={20} /></span>
               <div>
@@ -764,7 +776,7 @@ export function SettingsPage({ section }: { section: string | null }) {
           </Card>
 
           {/* Synchronisation */}
-          <Card variant="filled" className="settings-card" id="settings-sync">
+          <Card variant="filled" className="settings-card" id="settings-sync" hidden={activeSection !== 'sync'} role="tabpanel">
             <div className="settings-card__head">
               <span className="settings-card__icon" aria-hidden><Cloud size={20} /></span>
               <div>
@@ -840,7 +852,7 @@ export function SettingsPage({ section }: { section: string | null }) {
           </Card>
 
           {/* À propos */}
-          <Card variant="filled" className="settings-card settings-about" id="settings-about">
+          <Card variant="filled" className="settings-card settings-about" id="settings-about" hidden={activeSection !== 'about'} role="tabpanel">
             <div className="settings-about__head">
               <BrandMark size={56} />
               <div>
