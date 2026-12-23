@@ -331,9 +331,9 @@ function AppShell() {
     }
   }, [activeTab, visitedTabs]);
 
-  // Remonte en haut de page lors d'un changement de route.
+  // Remonte en haut de page lors d'un changement de route (sans animation pour éviter les sauts).
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (window.scrollY !== 0) window.scrollTo({ top: 0, behavior: 'auto' });
   }, [route.name, route.name === 'asset' ? route.id : route.name === 'lesson' ? route.id : route.name === 'transaction' ? route.id : '']);
 
   useEffect(() => {
@@ -527,30 +527,19 @@ function AppShell() {
         {/* Barre supérieure */}
         <header className="topbar">
           <div className="topbar__left">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={`${isDetail ? 'detail' : 'page'}-${route.name}-${'id' in route ? route.id : ''}`}
-                className="topbar__left"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 8 }}
-                transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
-              >
-                {isDetail ? (
-                  <>
-                    <IconButton label="Retour" icon={ArrowLeft} onClick={() => navigate(backTarget(route))} />
-                    <span className="topbar__title">{routeTitle(route)}</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="topbar__brand-mobile">
-                      <BrandWordmark compact />
-                    </span>
-                    <span className="topbar__title topbar__title--page">{routeTitle(route)}</span>
-                  </>
-                )}
-              </motion.div>
-            </AnimatePresence>
+            {isDetail ? (
+              <>
+                <IconButton label="Retour" icon={ArrowLeft} onClick={() => navigate(backTarget(route))} />
+                <span className="topbar__title">{routeTitle(route)}</span>
+              </>
+            ) : (
+              <>
+                <span className="topbar__brand-mobile">
+                  <BrandWordmark compact />
+                </span>
+                <span className="topbar__title topbar__title--page">{routeTitle(route)}</span>
+              </>
+            )}
           </div>
           <div className="topbar__right">
             {showDemoBadge ? (
@@ -605,13 +594,10 @@ function AppShell() {
         </main>
       </div>
 
-      {/* Navigation inférieure flottante (mobile) */}
-      <motion.nav
+      {/* Navigation inférieure (mobile) */}
+      <nav
         className="bottom-nav"
         aria-label="Navigation principale"
-        initial={{ y: 90, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 26, delay: 0.08 }}
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -659,7 +645,7 @@ function AppShell() {
             </motion.button>
           );
         })}
-      </motion.nav>
+      </nav>
 
       {/* Éléments globaux */}
       <PwaManager />

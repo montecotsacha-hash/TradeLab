@@ -59,10 +59,8 @@
   gap: 10px;
   height: var(--topbar-h);
   padding: 0 12px 0 14px;
-  background: color-mix(in srgb, var(--md-surface) 86%, transparent);
-  backdrop-filter: blur(16px) saturate(1.15);
-  -webkit-backdrop-filter: blur(16px) saturate(1.15);
-  border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 45%, transparent);
+  background: var(--md-surface);
+  border-bottom: 1px solid var(--md-outline-variant);
 }
 
 .topbar__left {
@@ -316,10 +314,9 @@
   align-items: start;
   height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
   padding: 6px 4px env(safe-area-inset-bottom, 0px);
-  background: color-mix(in srgb, var(--md-surface-container) 94%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid color-mix(in srgb, var(--md-outline-variant) 45%, transparent);
+  background: var(--md-surface-container);
+  border-top: 1px solid var(--md-outline-variant);
+  transform: translateZ(0);
 }
 
 .bottom-nav__item {
@@ -367,7 +364,6 @@
 .bottom-nav__item.is-active .bottom-nav__pill {
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
-  animation: tl-pop 260ms var(--ease-spring);
 }
 
 .bottom-nav__item.is-active .bottom-nav__label {
@@ -465,12 +461,11 @@
   align-items: center;
   justify-content: center;
   border-radius: 24px;
-  background: linear-gradient(135deg, #6750a4, #2e7379);
-  color: #fff;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
   font-weight: 800;
   font-size: 26px;
   letter-spacing: -0.02em;
-  box-shadow: 0 16px 36px -12px rgb(103 80 164 / 0.55);
 }
 
 .boot-splash p {
@@ -551,10 +546,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(46% 38% at 88% 4%, color-mix(in srgb, var(--md-tertiary-container) 70%, transparent), transparent 70%),
-    radial-gradient(52% 42% at 6% 96%, color-mix(in srgb, var(--md-primary-container) 65%, transparent), transparent 72%);
-  opacity: 0.85;
+  background: var(--md-background);
 }
 
 .onboarding__shell {
@@ -684,10 +676,6 @@
   letter-spacing: -0.035em;
   line-height: 1.04;
   color: var(--md-on-surface);
-  background: linear-gradient(120deg, var(--md-on-surface) 30%, var(--md-primary) 75%, var(--md-tertiary) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 
 .onboarding__lead {

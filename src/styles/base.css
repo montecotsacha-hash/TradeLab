@@ -53,6 +53,12 @@ html {
   text-size-adjust: 100%;
   scroll-behavior: smooth;
   background: var(--md-background);
+  overscroll-behavior: none;
+}
+
+body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
 
 body {
@@ -60,7 +66,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--md-on-background);
   background: var(--md-background);

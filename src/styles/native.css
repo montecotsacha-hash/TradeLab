@@ -49,11 +49,7 @@ html[data-display-mode='standalone'] .nav-rail {
   gap: 12px 14px;
   padding: 14px 14px 14px 16px;
   border-radius: 26px;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--md-primary-container) 88%, transparent),
-    color-mix(in srgb, var(--md-tertiary-container) 72%, transparent)
-  );
+  background: var(--md-primary-container);
   border: 1px solid color-mix(in srgb, var(--md-primary) 22%, transparent);
   box-shadow: var(--elev-1);
   animation: tl-banner-in 320ms var(--ease-spring);

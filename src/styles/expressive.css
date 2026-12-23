@@ -37,12 +37,7 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(62% 42% at 106% -6%, color-mix(in srgb, var(--md-tertiary-container) 68%, transparent), transparent 72%),
-    radial-gradient(52% 40% at -12% 14%, color-mix(in srgb, var(--md-primary-container) 58%, transparent), transparent 74%),
-    radial-gradient(48% 38% at 50% 112%, color-mix(in srgb, var(--md-secondary-container) 62%, transparent), transparent 76%),
-    var(--md-background);
-  background-attachment: fixed;
+  background: var(--md-background);
 }
 
 /* ── Keyframes ─────────────────────────────────────────────── */
