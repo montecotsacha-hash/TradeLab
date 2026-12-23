@@ -57,10 +57,6 @@ export function JournalPage() {
   };
 
   const handleExportCsv = () => {
-    if (data.transactions.length === 0) {
-      showToast('Aucune opération à exporter pour le moment.', 'info');
-      return;
-    }
     const result = downloadJournalCsv(data.transactions, data.journal);
     showToast(
       result === 'saved'

@@ -304,10 +304,6 @@ export function SettingsPage({ section }: { section: string | null }) {
   };
 
   const handleExportCsv = () => {
-    if (data.transactions.length === 0) {
-      showToast('Aucune opération à exporter dans le journal.', 'info');
-      return;
-    }
     const result = downloadJournalCsv(data.transactions, data.journal);
     showToast(
       result === 'saved' ? 'Journal exporté.' : 'Export CSV du journal téléchargé.',
@@ -798,7 +794,7 @@ export function SettingsPage({ section }: { section: string | null }) {
               </div>
               <div className="settings-block">
                 <h3 className="settings-block__title"><FileSpreadsheet size={17} aria-hidden /> Export CSV du journal</h3>
-                <p className="muted small">Tableur des opérations et annotations (séparateur point-virgule, encodage UTF-8). {data.transactions.length} opération{data.transactions.length > 1 ? 's' : ''} à exporter.</p>
+                <p className="muted small">Tableur des opérations et annotations (séparateur point-virgule, encodage UTF-8). {data.transactions.length === 0 ? 'Aucune opération : le fichier contient seulement les colonnes.' : `${data.transactions.length} opération${data.transactions.length > 1 ? 's' : ''} à exporter.`}</p>
                 <Button variant="tonal" icon={Download} onClick={handleExportCsv}>Exporter le journal (CSV)</Button>
               </div>
               <div className="settings-block">
