@@ -1,0 +1,297 @@
+/* ─────────────────────────────────────────────────────────────
+   TradeLab — Comportements « application native » :
+   mode autonome, bannière d'installation, mise à jour, réglages.
+   ───────────────────────────────────────────────────────────── */
+
+html {
+  overscroll-behavior-y: none;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+/* ── Mode installé (standalone / minimal-ui) ───────────────── */
+
+html[data-display-mode='standalone'] .app-body {
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+}
+
+html[data-display-mode='standalone'] .topbar {
+  top: calc(6px + env(safe-area-inset-top, 0px));
+}
+
+html[data-display-mode='standalone'] .nav-rail {
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+}
+
+html[data-display-mode='standalone'] .topbar,
+html[data-display-mode='standalone'] .bottom-nav,
+html[data-display-mode='standalone'] .nav-rail {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ── Bannière d'installation (Accueil) ─────────────────────── */
+
+.install-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 14px 14px 14px 16px;
+  border-radius: 26px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--md-primary-container) 88%, transparent),
+    color-mix(in srgb, var(--md-tertiary-container) 72%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--md-primary) 22%, transparent);
+  box-shadow: var(--elev-1);
+  animation: tl-banner-in 320ms var(--ease-spring);
+}
+
+.install-banner__icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.install-banner__body {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.install-banner__title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 750;
+  color: var(--md-on-surface);
+}
+
+.install-banner__text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--md-on-surface-variant);
+}
+
+.install-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+@media (max-width: 520px) {
+  .install-banner__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .install-banner__actions > .btn:first-child {
+    flex: 1;
+  }
+}
+
+/* ── Aide à l'installation (feuille) ───────────────────────── */
+
+.install-help ol {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--md-on-surface);
+}
+
+.install-help .field__hint {
+  margin: 0 0 16px;
+}
+
+/* ── Bandeau « Nouvelle version disponible » ──────────────── */
+
+.update-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--bottom-nav-h) + 26px + env(safe-area-inset-bottom, 0px));
+  z-index: 210;
+  max-width: 520px;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--md-primary-container) 94%, var(--md-surface));
+  color: var(--md-on-primary-container);
+  border: 1px solid color-mix(in srgb, var(--md-primary) 30%, transparent);
+  box-shadow: var(--elev-3);
+  animation: tl-banner-in 320ms var(--ease-spring);
+}
+
+.update-banner__icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.update-banner__body {
+  flex: 1;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.35;
+}
+
+.update-banner__body strong {
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+.update-banner__body span {
+  font-size: 12px;
+  opacity: 0.86;
+}
+
+.update-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.update-banner__btn {
+  min-height: 38px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+.update-banner__btn:hover {
+  filter: brightness(1.06);
+}
+
+.update-banner__btn:active {
+  transform: scale(0.96);
+}
+
+.update-banner__close {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.update-banner__close:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+@media (min-width: 768px) {
+  .update-banner {
+    left: 50%;
+    right: auto;
+    bottom: 24px;
+    width: calc(100% - 48px);
+    max-width: 560px;
+    transform: translateX(-50%);
+    flex-wrap: nowrap;
+  }
+}
+
+/* ── Paramètres › Application ──────────────────────────────── */
+
+.settings-app-install {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.settings-app-install .field__hint {
+  margin: 0;
+}
+
+.settings-app-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+#settings-app .field {
+  margin: 0;
+}
+
+/* ── Animations ────────────────────────────────────────────── */
+
+@keyframes tl-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (min-width: 768px) {
+  @keyframes tl-banner-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 14px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+  }
+}
+
+html[data-motion='reduced'] .install-banner,
+html[data-motion='reduced'] .update-banner {
+  animation: none !important;
+}

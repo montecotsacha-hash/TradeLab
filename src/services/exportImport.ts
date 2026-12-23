@@ -90,6 +90,7 @@ function validateSettings(raw: unknown, nowIso: string): { ok: true; value: User
     theme: typeof raw.theme === 'string' && themes.includes(raw.theme) ? (raw.theme as UserSettings['theme']) : 'system',
     accentColor: parseHexColor(stringValue(raw.accentColor, DEFAULT_ACCENT)) ?? DEFAULT_ACCENT,
     motion: typeof raw.motion === 'string' && motions.includes(raw.motion) ? (raw.motion as UserSettings['motion']) : 'system',
+    hapticsEnabled: typeof raw.hapticsEnabled === 'boolean' ? raw.hapticsEnabled : defaults.hapticsEnabled,
     level: typeof raw.level === 'string' && levels.includes(raw.level) ? (raw.level as UserSettings['level']) : 'beginner',
     interestedMarkets: [...new Set(interestedMarkets)],
     learningGoals: [...new Set(learningGoals)],

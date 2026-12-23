@@ -2,67 +2,85 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#F7F9FF" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#6750A4" />
+    <meta name="color-scheme" content="light dark" />
     <title>Hors ligne — TradeLab</title>
     <style>
-      :root { color-scheme: light; }
+      :root { color-scheme: light dark; }
       * { box-sizing: border-box; }
       body {
         margin: 0;
         min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 24px;
-        background: #f4f6fb;
+        padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+        background: radial-gradient(70% 50% at 100% 0%, #ede7f6, transparent 70%), #f7f9ff;
         color: #1a1c1e;
         font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
         text-align: center;
       }
       main {
+        width: 100%;
         max-width: 440px;
         padding: 32px 26px;
-        border-radius: 30px;
+        border-radius: 32px;
         background: #ffffff;
-        box-shadow: 0 10px 30px rgb(26 28 30 / 0.08);
+        box-shadow: 0 18px 44px -14px rgb(26 28 30 / 0.22);
       }
       .mark {
-        width: 68px;
-        height: 68px;
+        width: 72px;
+        height: 72px;
         margin: 0 auto 18px;
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 22px;
-        background: linear-gradient(135deg, #586a82, #2e7379);
+        border-radius: 24px;
+        background: linear-gradient(135deg, #6750a4, #2e7379);
         color: #fff;
-        font-weight: 700;
-        font-size: 24px;
+        font-weight: 800;
+        font-size: 26px;
+        letter-spacing: -0.02em;
+        box-shadow: 0 14px 30px -10px rgb(103 80 164 / 0.6);
       }
       h1 { margin: 0 0 10px; font-size: 24px; letter-spacing: -0.02em; }
       p { margin: 0 0 12px; color: #4c5158; font-size: 14.5px; line-height: 1.55; }
-      ul { text-align: left; margin: 14px 0 20px; padding-left: 20px; color: #4c5158; font-size: 13.5px; line-height: 1.6; }
+      ul { text-align: left; margin: 14px 0 22px; padding-left: 20px; color: #4c5158; font-size: 13.5px; line-height: 1.6; }
+      li + li { margin-top: 6px; }
       button {
-        min-height: 46px;
+        min-height: 48px;
+        width: 100%;
         padding: 0 24px;
         border: none;
         border-radius: 999px;
-        background: #586a82;
+        background: #6750a4;
         color: #fff;
         font: inherit;
-        font-weight: 600;
+        font-weight: 700;
         cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform 140ms ease, background 140ms ease;
       }
+      button:hover { background: #5a4494; }
       button:active { transform: scale(0.97); }
       small { display: block; margin-top: 16px; color: #6b7078; font-size: 11.5px; line-height: 1.5; }
+      @media (prefers-color-scheme: dark) {
+        body { background: radial-gradient(70% 50% at 100% 0%, #2a2438, transparent 70%), #111318; color: #e3e2e6; }
+        main { background: #1d1b20; box-shadow: 0 18px 44px -14px rgb(0 0 0 / 0.6); }
+        p, ul { color: #c4c6d0; }
+        small { color: #9a9ba5; }
+        button { background: #cfbcff; color: #2a1b52; }
+        button:hover { background: #dccdff; }
+      }
     </style>
   </head>
   <body>
     <main>
       <div class="mark" aria-hidden="true">TL</div>
       <h1>Vous êtes hors ligne</h1>
-      <p>TradeLab n’a pas pu charger cette page car aucune connexion réseau n’est disponible.</p>
+      <p>TradeLab n’a pas pu charger cette page, car aucune connexion réseau n’est disponible.</p>
       <ul>
         <li>Les fonctions locales (simulateur, journal, leçons, TradeCoach) restent utilisables lorsque l’application a déjà été ouverte une première fois.</li>
         <li>Le mode démonstration produit des <strong>DONNÉES SIMULÉES</strong> sans connexion.</li>

@@ -352,6 +352,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (patch.theme !== undefined && ['system', 'light', 'dark'].includes(patch.theme)) next.theme = patch.theme;
         if (patch.accentColor !== undefined) next.accentColor = parseHexColor(patch.accentColor) ?? DEFAULT_ACCENT;
         if (patch.motion !== undefined && ['system', 'reduced', 'full'].includes(patch.motion)) next.motion = patch.motion;
+        if (patch.hapticsEnabled !== undefined) next.hapticsEnabled = Boolean(patch.hapticsEnabled);
         if (patch.level !== undefined && ['beginner', 'intermediate', 'advanced'].includes(patch.level)) next.level = patch.level;
         if (patch.interestedMarkets !== undefined) next.interestedMarkets = [...new Set(patch.interestedMarkets)];
         if (patch.learningGoals !== undefined) next.learningGoals = [...new Set(patch.learningGoals)];

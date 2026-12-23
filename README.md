@@ -37,7 +37,8 @@ TradeLab est une application pédagogique de trading simulé, installable (PWA A
 | **Journal** | Historique filtrable, statistiques expliquées (taux de réussite, gain/perte moyen, ratio, frais cumulés…), fiche détaillée avec annotations, commentaires, capture d'écran, export CSV. |
 | **Academy** | Parcours ludique en **150 leçons (30 unités)** : 25 leçons historiques + 125 nouvelles leçons avancées, dont **52 leçons rédigées** (psychologie, fondamental, figures, indicateurs, risque avancé, ordres, stratégies, actions/crypto/Forex, matières premières, ETF, statistiques, fiscalité, algo, sécurité, études de cas, mathématiques, régulation, révisions, maîtrise) et **73 ateliers chiffrés déterministes contextualisés par unité** (12 types de calcul : frais, taille de position, ratio risque/rendement, PnL, prix moyen, change, drawdown, intérêts composés, PER, rendement, espérance, DCA ; réponse mise en cases et ordre des options variable). Unités colorées et chemin en zigzag, lecteur immersif (étapes courtes, correction immédiate, mascotte originale **Nova**, confettis, quiz validé à 75 %), **série d'apprentissage (« streak ») persistante** avec frise des 7 derniers jours, record, paliers (3, 7, 14, 30, 60, 100, 180, 365 jours) et 20 badges. Questions centrées sur le trading. |
 | **TradeCoach** | Assistant pédagogique 100 % local : 37 fiches de connaissances, 164 termes de glossaire, refus des signaux et prédictions, analyse des opérations du journal, réponses adaptées au niveau. |
-| **Paramètres** | Profil, devise, thème clair/sombre/auto, 8 accents + couleur personnalisée, animations, export/import JSON, export CSV, réinitialisations confirmées, synchronisation, à propos. |
+| **Paramètres** | Profil, devise, thème clair/sombre/auto, 8 accents + couleur personnalisée, animations, **Application** (mode d’affichage, installation, mise à jour, retours haptiques, état hors ligne), export/import JSON, export CSV, réinitialisations confirmées, synchronisation, à propos. |
+| **Comportement natif (PWA)** | Bandeau d’installation sur l’accueil (invite native ou procédure guidée Android/iOS/ordinateur, report 14 jours), bouton **Redémarrer** quand une nouvelle version est prête, bouton **Retour** Android qui ferme d’abord la feuille ou boîte de dialogue ouverte, retours haptiques réglables (vibrations courtes), mode plein écran sans barre d’adresse avec respect des zones sûres, 4 raccourcis d’application (Simulateur, Academy, Journal, Marchés). |
 
 **Design** : Material You / M3 Expressive avec accent violet par défaut (`#6750A4`, 9 accents + couleur libre), surfaces tonales et fond ambiant, thèmes clair/sombre/auto. **Navigation flottante** : pilule inférieure translucide sur mobile, rail latéral flottant à partir de 768 px, barre supérieure en pilule, indicateur actif animé (`layoutId`), icônes qui rebondissent, ripple sur les boutons, chiffres animés avec flash hausse/baisse, courbes tracées progressivement, sparklines animées, graphiques Recharts animés. **Animations de page** : changement d'onglet par glissement directionnel + fondu/flou avec contenu en cascade (Web Animations API, état des onglets préservé), apparition des sections au défilement (IntersectionObserver, cascade légère), barre de progression de lecture fixe en haut et défilement fluide. Tout est désactivé avec `prefers-reduced-motion` ou le réglage « animations réduites ». Responsive 360 → 1440 px.
 
@@ -57,7 +58,7 @@ npm run dev       # http://127.0.0.1:5173 (PWA + proxy marché local)
 | `npm run dev` | Serveur de développement Vite sur `127.0.0.1:5173`. |
 | `npm run build` | Vérification TypeScript puis build de production dans `dist/`. |
 | `npm start` | Serveur Node de production : sert `dist/` et le proxy `/api/market`. |
-| `npm test` | Tests unitaires Vitest (moteur de trading, TradeCoach, intégrité du parcours, série d'apprentissage). |
+| `npm test` | Tests unitaires Vitest (moteur de trading, TradeCoach, intégrité du parcours, série d'apprentissage, natif PWA, état de mise à jour, sauvegarde). |
 | `npm run icons` | Régénère les icônes PWA (`public/icons/`) et les ressources Android (icônes, splash) avec sharp. |
 | `npm run android:sync` | Build web puis copie dans le projet Android. |
 | `npm run android:build` | Compile l'APK de debug avec Gradle. |
@@ -111,9 +112,11 @@ La clé `anon` est publique par conception : la sécurité repose sur les règle
 
 ## PWA, hors ligne et installation
 
-- Manifest complet (`vite-plugin-pwa`), service worker généré au build (`dist/sw.js`), précache de l'application, icônes 192/512/maskable/apple-touch.
-- **Installation** : Chrome/Edge → icône « Installer l'application » (Android et ordinateur) ; Safari macOS/iOS → « Ajouter à l'écran d'accueil ».
-- **Hors ligne** : le simulateur, le journal, l'Academy, TradeCoach et les paramètres fonctionnent sans réseau après la première visite ; les cotations API et la synchronisation attendent la reconnexion. Une page `public/offline.html` est fournie comme écran de repli.
+- Manifest complet (`vite-plugin-pwa`) : `id`, `display_override` (`standalone`, `minimal-ui`), `launch_handler` (`navigate-existing`), thème `#6750A4`, 4 raccourcis (Simulateur, Academy, Journal, Marchés), service worker généré au build (`dist/sw.js`), précache de l'application, icônes 192/512/maskable/apple-touch.
+- **Installation** : Chrome/Edge → invite native « Installer l'application » (Android et ordinateur) ou bandeau **Installer TradeLab** sur l'accueil ; Safari macOS/iOS → procédure guidée « Partager → Sur l'écran d'accueil → Ajouter ». Le bandeau peut être masqué 14 jours et réaffiché depuis **Paramètres → Application**. Sans invite native disponible (ordinateur, Firefox, Safari), le bandeau n'est pas affiché et les instructions restent dans les Paramètres.
+- **Mises à jour** : le service worker est enregistré en mode « prompt ». Une nouvelle version publiée déclenche un bandeau **Nouvelle version disponible** avec le bouton **Redémarrer** (activation du nouveau service worker puis rechargement). La vérification est aussi lancée automatiquement au retour dans l'application (au plus toutes les 30 minutes) et manuellement dans **Paramètres → Application**. Le toast « prêt à fonctionner hors ligne » confirme la fin du précache.
+- **Comportement application** : en mode installé, la barre supérieure et le contenu respectent les zones sûres (`safe-area-inset-*`), le rebond de page est désactivé (`overscroll-behavior`), les retours haptiques (`navigator.vibrate`) accompagnent le changement d'onglet, les réponses aux exercices et les opérations simulées (désactivables dans **Paramètres → Application**). Une feuille ou boîte de dialogue ouverte pousse une entrée d'historique : le bouton Retour Android la ferme au lieu de quitter la page.
+- **Hors ligne** : le simulateur, le journal, l'Academy, TradeCoach et les paramètres fonctionnent sans réseau après la première visite ; les cotations API et la synchronisation attendent la reconnexion. Une page `public/offline.html` (aux couleurs de l'application, clair/sombre) est fournie comme écran de repli.
 - En production, servez le site en **HTTPS** (obligatoire pour l'installation et le service worker).
 - **Site en ligne (Sites Freebuff)** : [https://tradelab-14h1ya.freebuff.site](https://tradelab-14h1ya.freebuff.site) — environnement de production publié ; aperçu : [https://tradelab-14h1ya-preview.freebuff.site](https://tradelab-14h1ya-preview.freebuff.site). Le manifeste `freebuff-site.json` associe le Worker `worker/index.mjs` (sert `dist/` via `env.ASSETS` + proxy `/api/market/health|quotes|history` Yahoo Finance) au dossier `dist/`. Identifiant du site : `84c60c83-7d9f-42a4-8de4-8d53ac77f329`. Après `npm run build`, déployez `dist/` avec ce manifeste via Sites.
 - Déploiement statique : `npm run build` puis publiez `dist/`. Pour GitHub Pages sous `/<dépôt>/`, définissez `VITE_BASE=/<dépôt>/` au build. Sans le Worker, le site statique utilise l'accès direct Yahoo/Binance/ExchangeRate-API de l'APK.
@@ -134,7 +137,7 @@ npm run android:build
 
 Les releases GitHub joignent un APK de debug (`TradeLab-<version>-debug.apk`) à chaque version importante. C'est un APK **de test**, non signé pour le Play Store : Android demandera d'autoriser l'installation depuis une source inconnue.
 
-> Dans l'APK, `CapacitorHttp` (client HTTP natif) est activé dans `capacitor.config.ts` pour permettre à l'application d'interroger Yahoo Finance sans blocage CORS, avec repli crypto/FX (Binance, ExchangeRate-API). L'APK 1.2.0 est compilé avec le proxy déployé : `VITE_MARKET_API_URL=https://tradelab-14h1ya.freebuff.site/api/market npm run android:sync` puis `npm run android:build`. Sans cette variable, l'APK tente l'accès direct.
+> Dans l'APK, `CapacitorHttp` (client HTTP natif) est activé dans `capacitor.config.ts` pour permettre à l'application d'interroger Yahoo Finance sans blocage CORS, avec repli crypto/FX (Binance, ExchangeRate-API). L'APK 1.3.0 est compilé avec le proxy déployé : `VITE_MARKET_API_URL=https://tradelab-14h1ya.freebuff.site/api/market npm run android:sync` puis `npm run android:build`. Sans cette variable, l'APK tente l'accès direct.
 
 ---
 
@@ -153,13 +156,14 @@ TradeLab/
 │  ├─ components/           design system (ui.tsx), graphiques, ticket, coach, overlays…
 │  ├─ data/                 actifs, 150 leçons (module1→5 + curriculum1→9 + ateliers chiffrés), glossaire (164 termes), badges
 │  ├─ domain/               decimal, trading, valuation, stats, academy, streak, currency, format
-│  ├─ hooks/                notifications, useScrollReveal
+│  ├─ hooks/                notifications, useScrollReveal, useNativeState
 │  ├─ pages/                Onboarding, Home, Markets, AssetDetail, Simulator, Journal,
 │  │                        TransactionDetail, Academy, LessonDetail, Coach, Settings
 │  ├─ services/             IndexedDB (idb), export/import, Supabase, marché (démo + live),
-│  │                        coach (moteur + base de connaissances)
+│  │                        coach (moteur + base de connaissances), natif PWA (native.ts),
+│  │                        cycle de vie du service worker (pwa.ts, pwaCore.ts)
 │  ├─ state/                AppContext (données/actions), UIContext (toasts, ticket, réseau)
-│  ├─ styles/               base.css, shell.css, pages.css, learn.css, expressive.css (refonte M3), duo.css (Academy)
+│  ├─ styles/               base.css, shell.css, pages.css, learn.css, expressive.css (refonte M3), duo.css (Academy), native.css (mode installé, bannières)
 │  ├─ theme/scheme.ts       palettes OKLCH Material 3 (clair/sombre, accents)
 │  ├─ App.tsx, router.ts, main.tsx
 ├─ capacitor.config.ts
@@ -185,6 +189,10 @@ npm test
 # src/domain/trading.test.ts     26 tests — achat, vente, frais, conversion, SL/TP, erreurs
 # src/services/coach/coachEngine.test.ts  13 tests — réponses, refus, intégrité des 150 leçons et du glossaire
 # src/domain/streak.test.ts       8 tests — série, record, paliers, frise des 7 jours, migration, séries de plus d'un an
+# src/services/native.test.ts     5 tests — plateformes, mode autonome, bandeau d'installation, report, haptique
+# src/services/pwaCore.test.ts    2 tests — états du service worker, espacement des vérifications
+# src/services/exportImport.test.ts 2 tests — réglage haptique par défaut, sauvegardes anciennes et invalides
+# Total : 56 tests
 ```
 
 ---
@@ -204,7 +212,7 @@ npm test
 - **Cotations Yahoo Finance** : réelles mais **différées** (non temps réel), sans garantie de disponibilité (limitation de débit possible côté Yahoo). Les cotations restent indicatives et ne servent qu'à la simulation pédagogique. Elles ont été vérifiées depuis le proxy sur les 5 classes d'actifs ; l'accès direct `CapacitorHttp` dans l'APK n'a pas pu être testé sur un appareil.
 - **Twelve Data** et **synchronisation Supabase** restent facultatifs et nécessitent vos propres identifiants ; ils n'ont pas été validés contre un compte réel dans ce dépôt.
 - **TradeCoach** est un moteur local à base de règles et de connaissances rédigées : il ne fait pas d'IA générative et refuse volontairement prédictions et signaux personnalisés.
-- L'APK publié dans les releases est un **build de debug** (non destiné au Play Store).
+- L'APK publié dans les releases est un **build de debug** (non destiné au Play Store). L'installation PWA, le bandeau de mise à jour et le bouton Retour ont été vérifiés dans Chromium (mode développement et build de production local) ; ils n'ont pas été testés sur un appareil Android physique, et les vibrations ne s'expriment pas sur ordinateur.
 - Les performances passées d'une simulation ne préjugent aucunement des résultats réels.
 
 ---

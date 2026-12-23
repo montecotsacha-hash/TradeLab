@@ -25,6 +25,8 @@ import { buildMaterialScheme, applySchemeToDocument } from './theme/scheme';
 import { assetRoute, lessonRoute, navigate, parseRoute, routeTitle, settingsRoute, tabOf, useRoute, type Route, type TabRouteName } from './router';
 import { useDerivedNotifications } from './hooks/useNotifications';
 import { useScrollReveal } from './hooks/useScrollReveal';
+import { haptic, setHapticsEnabled } from './services/native';
+import { PwaManager } from './components/PwaManager';
 import { OnboardingPage } from './pages/Onboarding';
 import { HomePage } from './pages/Home';
 import { MarketsPage } from './pages/Markets';
@@ -79,6 +81,10 @@ function useResolvedTheme() {
   useEffect(() => {
     document.documentElement.dataset.motion = reduced ? 'reduced' : 'full';
   }, [reduced]);
+
+  useEffect(() => {
+    setHapticsEnabled(data.settings.hapticsEnabled);
+  }, [data.settings.hapticsEnabled]);
 
   return { isDark, reduced };
 }
@@ -416,7 +422,10 @@ function AppShell() {
                 type="button"
                 className={cx('nav-rail__item', active && 'is-active')}
                 aria-current={active ? 'page' : undefined}
-                onClick={() => navigate(`/${item.id}`)}
+                onClick={() => {
+                  haptic('tap');
+                  navigate(`/${item.id}`);
+                }}
                 whileTap={{ scale: 0.9 }}
               >
                 <span className="nav-rail__pill" aria-hidden>
@@ -577,7 +586,10 @@ function AppShell() {
               type="button"
               className={cx('bottom-nav__item', active && 'is-active')}
               aria-current={active ? 'page' : undefined}
-              onClick={() => navigate(`/${item.id}`)}
+              onClick={() => {
+                haptic('tap');
+                navigate(`/${item.id}`);
+              }}
               whileTap={{ scale: 0.86 }}
               transition={{ type: 'spring', stiffness: 500, damping: 22 }}
             >
@@ -614,6 +626,7 @@ function AppShell() {
       </motion.nav>
 
       {/* Éléments globaux */}
+      <PwaManager />
       <RiskMonitor />
       <SnapshotRecorder />
       <TradeTicket />

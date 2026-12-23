@@ -32,6 +32,7 @@ import { getStreakSummary } from '../domain/streak';
 import { formatDateLong, formatMoney, formatPercent, formatPrice, formatQuantity, formatRelativeTime, formatSignedMoney, formatTime } from '../domain/format';
 import { navigate, assetRoute, lessonRoute, txRoute, settingsRoute } from '../router';
 import { PriceChart, Sparkline } from '../components/charts';
+import { InstallBanner } from '../components/InstallBanner';
 import { AnimatedNumber, Avatar, Button, Callout, Card, DataBadge, EmptyState, IconButton, Overlay, Progress, Skeleton, cx } from '../components/ui';
 import { formatNotificationTime } from '../hooks/useNotifications';
 
@@ -193,6 +194,9 @@ export function HomePage() {
           </Button>
         </div>
       </header>
+
+      {/* Invite d’installation PWA (masquée une fois installée ou reportée) */}
+      <InstallBanner />
 
       {/* Alertes d'état */}
       {!online ? (

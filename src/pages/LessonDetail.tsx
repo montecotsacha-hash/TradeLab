@@ -26,6 +26,7 @@ import { formatNumberFr } from '../domain/format';
 import { getNextLessonAfter } from '../domain/academy';
 import { navigate, lessonRoute, coachRoute } from '../router';
 import type { StreakAttemptOutcome } from '../domain/streak';
+import { haptic } from '../services/native';
 import { LessonIllustration } from '../components/LessonIllustration';
 import { Mascot } from '../components/Mascot';
 import { Button, Card, cx } from '../components/ui';
@@ -88,6 +89,7 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
     recordedRef.current = true;
     const outcome = actions.recordQuizAttempt(lesson.id, score, passed);
     setStreakOutcome(passed ? outcome : null);
+    haptic(passed ? 'milestone' : 'error');
     const streakText =
       passed && outcome.current > 0
         ? ` Série : ${outcome.current} jour${outcome.current > 1 ? 's' : ''}${outcome.firstToday ? ' (+1 aujourd’hui)' : ''}.`
@@ -150,19 +152,25 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
       }
       setInputError(null);
       const diff = Math.abs(Number(parsed) - exercise.answer);
-      setAnswerState(diff <= exercise.tolerance ? 'correct' : 'wrong');
+      const ok = diff <= exercise.tolerance;
+      setAnswerState(ok ? 'correct' : 'wrong');
+      haptic(ok ? 'success' : 'error');
       return;
     }
     if (!selectedOption) return;
     const option = exercise.options.find((item) => item.id === selectedOption);
-    setAnswerState(option?.correct ? 'correct' : 'wrong');
+    const ok = Boolean(option?.correct);
+    setAnswerState(ok ? 'correct' : 'wrong');
+    haptic(ok ? 'success' : 'error');
   };
 
   const checkQuiz = (questionIndex: number) => {
     const question = lesson.quiz[questionIndex];
     if (!selectedOption) return;
     setQuizAnswers((previousAnswers) => ({ ...previousAnswers, [question.id]: selectedOption }));
-    setAnswerState(selectedOption === question.correctOptionId ? 'correct' : 'wrong');
+    const ok = selectedOption === question.correctOptionId;
+    setAnswerState(ok ? 'correct' : 'wrong');
+    haptic(ok ? 'success' : 'error');
   };
 
   const retryQuiz = () => {

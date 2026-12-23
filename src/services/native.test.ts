@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import {
+  INSTALL_SNOOZE_MS,
+  __resetNativeStateForTests,
+  canVibrate,
+  detectPlatform,
+  getHapticPattern,
+  getInstallInstructions,
+  getNativeSnapshot,
+  haptic,
+  isStandaloneFrom,
+  setHapticsEnabled,
+  shouldOfferInstall,
+} from './native';
+
+describe('Environnement natif PWA', () => {
+  it('détecte Android, iOS (y compris iPadOS tactile) et ordinateur', () => {
+    expect(detectPlatform('Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/140.0 Mobile')).toBe('android');
+    expect(detectPlatform('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Mobile/15E148 Safari')).toBe('ios');
+    expect(detectPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Version/19 Safari', 5)).toBe('ios');
+    expect(detectPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Chrome/140 Safari', 0)).toBe('desktop');
+    expect(detectPlatform('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140')).toBe('desktop');
+  });
+
+  it('reconnaît le mode autonome (display-mode, iOS, référent Android)', () => {
+    expect(isStandaloneFrom({ standaloneDisplay: true })).toBe(true);
+    expect(isStandaloneFrom({ standaloneDisplay: false, minimalUiDisplay: true })).toBe(true);
+    expect(isStandaloneFrom({ standaloneDisplay: false, iosStandalone: true })).toBe(true);
+    expect(isStandaloneFrom({ standaloneDisplay: false, referrer: 'android-app://com.android.chrome/' })).toBe(true);
+    expect(isStandaloneFrom({ standaloneDisplay: false, referrer: 'https://example.com' })).toBe(false);
+  });
+
+  it('propose l’installation selon la plateforme, l’invite native et le report', () => {
+    const now = Date.UTC(2026, 11, 23);
+    const base = { platform: 'android' as const, standalone: false, canPrompt: true, dismissedAt: null, now };
+    expect(shouldOfferInstall(base)).toBe(true);
+    expect(shouldOfferInstall({ ...base, canPrompt: false })).toBe(false);
+    expect(shouldOfferInstall({ ...base, standalone: true })).toBe(false);
+    expect(shouldOfferInstall({ ...base, platform: 'ios', canPrompt: false })).toBe(true);
+    expect(shouldOfferInstall({ ...base, platform: 'desktop', canPrompt: false })).toBe(false);
+    expect(shouldOfferInstall({ ...base, dismissedAt: now - 24 * 60 * 60 * 1000 })).toBe(false);
+    expect(shouldOfferInstall({ ...base, dismissedAt: now - INSTALL_SNOOZE_MS - 1 })).toBe(true);
+    // Une date de report dans le futur ne masque pas le bandeau indéfiniment.
+    expect(shouldOfferInstall({ ...base, dismissedAt: now + 60_000 })).toBe(true);
+  });
+
+  it('fournit des instructions d’installation adaptées à chaque plateforme', () => {
+    expect(getInstallInstructions('ios', false)).toContain('Sur l’écran d’accueil');
+    expect(getInstallInstructions('android', false)).toContain('Installer l’application');
+    expect(getInstallInstructions('desktop', false)).toContain('barre d’adresse');
+    expect(getInstallInstructions('android', true)).toContain('déjà installée');
+  });
+
+  it('encadre les retours haptiques (motifs, activation, support)', () => {
+    expect(getHapticPattern('tap')).toBe(8);
+    expect(getHapticPattern('error')).toEqual([14, 45, 14]);
+    expect(getHapticPattern('milestone')).toEqual([18, 40, 24]);
+    expect(canVibrate({ enabled: true, hasVibrate: true })).toBe(true);
+    expect(canVibrate({ enabled: false, hasVibrate: true })).toBe(false);
+    expect(canVibrate({ enabled: true, hasVibrate: false })).toBe(false);
+
+    __resetNativeStateForTests();
+    expect(haptic('success')).toBe(false); // pas de navigator.vibrate en environnement Node
+    setHapticsEnabled(false);
+    expect(haptic('tap')).toBe(false);
+    setHapticsEnabled(true);
+    expect(getNativeSnapshot().standalone).toBe(false);
+    expect(getNativeSnapshot().platform).toBe('desktop');
+  });
+});

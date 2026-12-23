@@ -14,6 +14,7 @@ import { ASSETS, ASSET_MAP, categoryLabel } from '../data/assets';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
 import { useMarketData } from '../services/market/MarketDataContext';
+import { haptic } from '../services/native';
 import { findConversion, getRequiredFxPairIds } from '../domain/currency';
 import { getQuoteStatus } from '../domain/quotes';
 import { D, FEE_RATE_PERCENT, Decimal, trimDecimal } from '../domain/decimal';
@@ -289,10 +290,12 @@ function TicketForm({
     if (!command) return;
     const result = actions.applyTrade(command);
     if (!result.ok) {
+      haptic('error');
       showToast(result.error.message, 'error');
       setConfirmOpen(false);
       return;
     }
+    haptic('success');
     setConfirmOpen(false);
     showToast(
       result.execution.preview.side === 'buy' ? 'Achat simulé exécuté. Portefeuille mis à jour.' : 'Vente simulée exécutée. Portefeuille mis à jour.',

@@ -570,6 +570,43 @@ function unlockBodyScroll(): void {
   }
 }
 
+let overlayBackCounter = 0;
+type OverlayHistoryState = { __tlOverlay?: string } | null;
+
+/**
+ * Bouton Retour Android / geste de retour : une feuille ou boîte de dialogue
+ * ouverte pousse une entrée d'historique et se ferme au lieu de quitter la page.
+ */
+function useOverlayBackButton(open: boolean, dismissible: boolean, onClose: () => void): void {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!open || !dismissible || typeof window === 'undefined' || typeof window.history?.pushState !== 'function') return;
+    const marker = `tl-overlay-${++overlayBackCounter}`;
+    try {
+      const current = (window.history.state ?? {}) as Record<string, unknown>;
+      window.history.pushState({ ...current, __tlOverlay: marker }, '');
+    } catch {
+      return;
+    }
+    const handlePop = () => {
+      const state = window.history.state as OverlayHistoryState;
+      // Un overlay ouvert au-dessus du nôtre conserve son propre marqueur : on ne se ferme pas.
+      if (state?.__tlOverlay === marker) return;
+      onCloseRef.current();
+    };
+    window.addEventListener('popstate', handlePop);
+    return () => {
+      window.removeEventListener('popstate', handlePop);
+      const state = window.history.state as OverlayHistoryState;
+      if (state?.__tlOverlay === marker) {
+        // Fermeture par bouton, Échap ou fond : on retire l'entrée d'historique ajoutée.
+        window.history.back();
+      }
+    };
+  }, [open, dismissible]);
+}
+
 export function Overlay({
   open,
   onClose,
@@ -595,6 +632,7 @@ export function Overlay({
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  useOverlayBackButton(open, dismissible, onClose);
 
   useEffect(() => {
     if (!open) return;

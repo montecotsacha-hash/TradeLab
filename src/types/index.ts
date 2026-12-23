@@ -41,6 +41,7 @@ export interface UserSettings {
   theme: ThemeMode;
   accentColor: string;
   motion: MotionPreference;
+  hapticsEnabled: boolean;
   level: TradingLevel;
   interestedMarkets: AssetCategory[];
   learningGoals: LearningGoalId[];

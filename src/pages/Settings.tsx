@@ -35,6 +35,9 @@ import type { AssetCategory, LearningGoalId, ThemeMode, TradingLevel } from '../
 import { ASSET_CATEGORIES, CURRENCY_LABELS, SUPPORTED_CURRENCIES } from '../data/assets';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
+import { useNativeState, usePwaState } from '../hooks/useNativeState';
+import { applyPwaUpdate, checkForUpdate } from '../services/pwa';
+import { getInstallInstructions, haptic, promptInstall, resetInstallBannerDismissal, setHapticsEnabled } from '../services/native';
 import { APP_NAME, APP_REPO_URL, APP_VERSION, DISCLAIMER_TEXT } from '../state/defaults';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, parseHexColor } from '../theme/scheme';
 import { downloadBackup, downloadJournalCsv, validateBackupFile } from '../services/exportImport';
@@ -53,12 +56,13 @@ import {
   cx,
 } from '../components/ui';
 
-type SectionId = 'profile' | 'currency' | 'appearance' | 'data' | 'sync' | 'about';
+type SectionId = 'profile' | 'currency' | 'appearance' | 'app' | 'data' | 'sync' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon }[] = [
   { id: 'profile', label: 'Profil', icon: User },
   { id: 'currency', label: 'Devise principale', icon: ArrowRightLeft },
   { id: 'appearance', label: 'Apparence', icon: Palette },
+  { id: 'app', label: 'Application', icon: Smartphone },
   { id: 'data', label: 'Données', icon: Database },
   { id: 'sync', label: 'Synchronisation', icon: Cloud },
   { id: 'about', label: 'À propos', icon: Info },
@@ -115,6 +119,12 @@ export function SettingsPage({ section }: { section: string | null }) {
   const [sendingMagic, setSendingMagic] = useState(false);
   const [confirmPull, setConfirmPull] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+
+  // Application (PWA installée, mises à jour, haptique)
+  const native = useNativeState();
+  const pwa = usePwaState();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState<{ tone: 'info' | 'success' | 'warning' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     if (!section) return;
@@ -297,6 +307,45 @@ export function SettingsPage({ section }: { section: string | null }) {
   const handleSignOut = async () => {
     await signOutSyncAccount();
     showToast('Déconnecté du compte de synchronisation. Les données locales restent intactes.', 'success');
+  };
+
+  const handleAppInstall = async () => {
+    if (native.canPromptInstall) {
+      const outcome = await promptInstall();
+      if (outcome === 'accepted') showToast('Installation de TradeLab lancée.', 'success');
+      else if (outcome === 'dismissed') showToast('Installation annulée. Vous pouvez réessayer à tout moment.', 'info');
+      else showToast(getInstallInstructions(native.platform, native.standalone), 'info');
+      return;
+    }
+    showToast(getInstallInstructions(native.platform, native.standalone), 'info');
+  };
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateMessage(null);
+    try {
+      const result = await checkForUpdate();
+      if (result === 'update') {
+        setUpdateMessage({ tone: 'success', text: 'Une nouvelle version est prête. Redémarrez l’application pour l’installer.' });
+        showToast('Mise à jour prête.', 'success');
+      } else if (result === 'current') {
+        setUpdateMessage({ tone: 'info', text: 'TradeLab est à jour.' });
+        showToast('TradeLab est à jour.', 'success');
+      } else if (result === 'offline') {
+        setUpdateMessage({ tone: 'warning', text: 'Vérification impossible hors ligne. Réessayez une fois reconnecté.' });
+      } else {
+        setUpdateMessage({ tone: 'info', text: 'La vérification sera disponible une fois l’application installée ou le service worker actif (version publiée en HTTPS).' });
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleHapticsToggle = (enabled: boolean) => {
+    actions.updateSettings({ hapticsEnabled: enabled });
+    setHapticsEnabled(enabled);
+    if (enabled) haptic('tap');
+    showToast(enabled ? 'Retours haptiques activés.' : 'Retours haptiques désactivés.', 'success');
   };
 
   const initialCapitalLabel = useMemo(() => formatMoney(data.portfolio.initialCapital, data.portfolio.currency), [data.portfolio.initialCapital, data.portfolio.currency]);
@@ -498,6 +547,69 @@ export function SettingsPage({ section }: { section: string | null }) {
                 « Automatique » interroge d’abord le proxy de marché du serveur (Yahoo Finance par défaut, Twelve Data si une clé est configurée). S’il est injoignable, l’application tente un accès direct (Yahoo Finance, Binance pour la crypto, ExchangeRate-API pour le Forex), puis bascule sur le moteur de démonstration local. Les données de démonstration portent toujours la mention « DONNÉES SIMULÉES ».
               </p>
             </div>
+          </Card>
+
+          {/* Application (PWA / comportement natif) */}
+          <Card variant="filled" className="settings-card" id="settings-app">
+            <div className="settings-card__head">
+              <span className="settings-card__icon" aria-hidden><Smartphone size={20} /></span>
+              <div>
+                <h2 className="card-title">Application</h2>
+                <p className="muted small">Installation sur l’appareil, mises à jour, mode plein écran et retours haptiques.</p>
+              </div>
+            </div>
+            <dl className="info-list">
+              <div><dt>Mode d’affichage</dt><dd>{native.standalone ? 'Application installée (plein écran)' : 'Navigateur'}</dd></div>
+              <div><dt>Appareil détecté</dt><dd>{native.platform === 'android' ? 'Android' : native.platform === 'ios' ? 'iPhone / iPad' : 'Ordinateur'}</dd></div>
+              <div><dt>Version</dt><dd>TradeLab {APP_VERSION}{pwa.needRefresh ? ' · mise à jour prête' : pwa.registered ? ' · à jour' : ''}</dd></div>
+              <div><dt>Hors ligne</dt><dd>{pwa.offlineReady || pwa.registered ? 'Prêt à fonctionner sans réseau' : 'Préparation automatique après la première visite'}</dd></div>
+            </dl>
+            {!native.standalone ? (
+              <div className="settings-app-install">
+                <Button variant="filled" icon={Download} onClick={() => void handleAppInstall()}>
+                  {native.canPromptInstall ? 'Installer l’application' : 'Comment installer ?'}
+                </Button>
+                {native.dismissedAt !== null ? (
+                  <Button
+                    variant="text"
+                    size="sm"
+                    icon={RefreshCw}
+                    onClick={() => {
+                      resetInstallBannerDismissal();
+                      showToast('Le bandeau d’installation réapparaîtra sur l’accueil.', 'info');
+                    }}
+                  >
+                    Réafficher le bandeau d’installation
+                  </Button>
+                ) : null}
+                <p className="field__hint">{getInstallInstructions(native.platform, native.standalone)}</p>
+              </div>
+            ) : (
+              <Callout tone="success" title="TradeLab est installée">
+                L’application s’ouvre en plein écran, avec sa propre icône et ses raccourcis (Simulateur, Academy, Journal, Marchés).
+              </Callout>
+            )}
+            <div className="field">
+              <span className="field__label">Retours haptiques</span>
+              <Switch
+                checked={data.settings.hapticsEnabled}
+                onChange={handleHapticsToggle}
+                label="Vibrations courtes sur les actions clés"
+              />
+              <p className="field__hint">Vibration discrète au changement d’onglet, lors d’une bonne ou mauvaise réponse et après une opération simulée. Disponible sur Android et les navigateurs compatibles ; sans effet sur ordinateur.</p>
+            </div>
+            <div className="settings-app-update">
+              <Button variant="tonal" icon={RefreshCw} loading={checkingUpdate} onClick={() => void handleCheckUpdate()}>
+                Vérifier les mises à jour
+              </Button>
+              {pwa.needRefresh ? (
+                <Button variant="filled" icon={RefreshCw} onClick={() => void applyPwaUpdate()}>
+                  Redémarrer pour mettre à jour
+                </Button>
+              ) : null}
+            </div>
+            {updateMessage ? <Callout tone={updateMessage.tone}>{updateMessage.text}</Callout> : null}
+            <p className="field__hint">Les mises à jour sont aussi vérifiées automatiquement à chaque retour dans l’application.</p>
           </Card>
 
           {/* Données */}
