@@ -59,7 +59,6 @@ import {
   Callout,
   Card,
   ConfirmDialog,
-  FieldShell,
   SegmentedButtons,
   SelectField,
   Switch,
@@ -157,19 +156,26 @@ export function SettingsPage({ section }: { section: string | null }) {
     }
   }, [section]);
 
-  // Resynchronise les champs si les réglages changent (import, changement de devise…).
+  // Chaque brouillon ne se resynchronise que si SON réglage change (import, reset…),
+  // jamais quand une autre préférence est modifiée.
   useEffect(() => {
     setName(data.settings.name);
     setLevel(data.settings.level);
     setMarkets(data.settings.interestedMarkets);
     setGoals(data.settings.learningGoals);
+  }, [data.settings.name, data.settings.level, data.settings.interestedMarkets, data.settings.learningGoals]);
+
+  useEffect(() => {
     setAccentInput((previous) => {
       const previousHex = parseHexColor(previous);
       if (previousHex && previousHex.toUpperCase() === data.settings.accentColor.toUpperCase()) return previous;
       return data.settings.accentColor;
     });
+  }, [data.settings.accentColor]);
+
+  useEffect(() => {
     setCurrencyChoice(data.settings.currency);
-  }, [data.settings.name, data.settings.level, data.settings.interestedMarkets, data.settings.learningGoals, data.settings.accentColor, data.settings.currency]);
+  }, [data.settings.currency]);
 
   const profileDirty =
     name.trim() !== data.settings.name ||
@@ -179,6 +185,13 @@ export function SettingsPage({ section }: { section: string | null }) {
 
   const goToSection = (id: SectionId) => {
     setActiveSection(id);
+    // Met à jour l'URL sans recharger ni remonter la page (le routeur écoute hashchange/popstate).
+    if (typeof window !== 'undefined') {
+      const hash = `#/settings?section=${encodeURIComponent(id)}`;
+      if (window.location.hash !== hash) {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+      }
+    }
   };
 
   const toggleMarket = (category: AssetCategory) => {
@@ -284,7 +297,7 @@ export function SettingsPage({ section }: { section: string | null }) {
   const handleExportJson = () => {
     const result = downloadBackup(data);
     showToast(
-      result === 'saved' ? 'Sauvegarde JSON enregistrée dans Téléchargements.' : 'Export JSON complet téléchargé.',
+      result === 'saved' ? 'Sauvegarde JSON exportée.' : 'Export JSON complet téléchargé.',
       'success',
     );
   };
@@ -296,7 +309,7 @@ export function SettingsPage({ section }: { section: string | null }) {
     }
     const result = downloadJournalCsv(data.transactions, data.journal);
     showToast(
-      result === 'saved' ? 'Journal exporté dans Téléchargements.' : 'Export CSV du journal téléchargé.',
+      result === 'saved' ? 'Journal exporté.' : 'Export CSV du journal téléchargé.',
       'success',
     );
   };
@@ -353,9 +366,8 @@ export function SettingsPage({ section }: { section: string | null }) {
     setCheckingUpdate(true);
     setUpdateMessage(null);
     try {
-      const nativeApp = hasNativeBridge();
-      const pwaResult = nativeApp ? 'unsupported' : await checkForUpdate();
-      const releaseResult = nativeApp ? await checkForAppUpdate() : 'unsupported';
+      const pwaResult = await checkForUpdate();
+      const releaseResult = await checkForAppUpdate();
       const snapshot = getAppUpdateSnapshot();
       const releaseInfo = snapshot.info;
       if (releaseResult === 'update' && releaseInfo) {

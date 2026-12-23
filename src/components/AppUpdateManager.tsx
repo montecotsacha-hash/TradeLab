@@ -42,12 +42,12 @@ export function AppUpdateManager() {
       </span>
       <div className="update-banner__body">
         <strong>Nouvelle version TradeLab {update.info.version}</strong>
-        <span>Mettez à jour sans quitter l’application.</span>
+        <span>Téléchargez l’APK pour installer la mise à jour.</span>
       </div>
       <div className="update-banner__actions">
         <button type="button" className="update-banner__btn" onClick={() => void handleUpdate()} disabled={busy}>
           <Download size={16} aria-hidden />
-          {busy ? 'Téléchargement…' : 'Mettre à jour'}
+          {busy ? 'Ouverture…' : 'Télécharger'}
         </button>
         <button type="button" className="update-banner__close" aria-label="Plus tard" onClick={() => setDismissed(true)}>
           <X size={16} aria-hidden />

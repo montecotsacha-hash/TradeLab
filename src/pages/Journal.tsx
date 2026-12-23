@@ -64,7 +64,7 @@ export function JournalPage() {
     const result = downloadJournalCsv(data.transactions, data.journal);
     showToast(
       result === 'saved'
-        ? 'Journal exporté dans Téléchargements.'
+        ? 'Journal exporté.'
         : 'Export CSV du journal téléchargé.',
       'success',
     );

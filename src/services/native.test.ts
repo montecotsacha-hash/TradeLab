@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   INSTALL_SNOOZE_MS,
   __resetNativeStateForTests,
@@ -8,7 +8,10 @@ import {
   getInstallInstructions,
   getNativeSnapshot,
   haptic,
+  hasNativeBridge,
   isStandaloneFrom,
+  openExternalUrl,
+  saveTextFileToDevice,
   setHapticsEnabled,
   shouldOfferInstall,
 } from './native';
@@ -66,5 +69,49 @@ describe('Environnement natif PWA', () => {
     setHapticsEnabled(true);
     expect(getNativeSnapshot().standalone).toBe(false);
     expect(getNativeSnapshot().platform).toBe('desktop');
+  });
+});
+
+describe('Pont natif Android (mises à jour et exports)', () => {
+  afterEach(() => {
+    delete (globalThis as { window?: unknown }).window;
+    delete (globalThis as { document?: unknown }).document;
+  });
+
+  it('utilise le pont pour ouvrir une URL et enregistrer un fichier', () => {
+    const calls: unknown[] = [];
+    (globalThis as { window?: unknown }).window = {
+      TradeLabNative: {
+        openExternal: (url: string) => calls.push(url),
+        saveTextFile: (filename: string, mime: string, content: string) => {
+          calls.push([filename, mime, content]);
+          return true;
+        },
+      },
+    };
+    expect(hasNativeBridge()).toBe(true);
+    expect(openExternalUrl('https://example.com/TradeLab.apk')).toBe('native');
+    expect(saveTextFileToDevice('journal.csv', 'text/csv', 'a;b')).toBe(true);
+    expect(calls).toEqual([
+      'https://example.com/TradeLab.apk',
+      ['journal.csv', 'text/csv', 'a;b'],
+    ]);
+  });
+
+  it('retombe sur un téléchargement web classique sans pont', () => {
+    (globalThis as { window?: unknown }).window = {};
+    const clicks: number[] = [];
+    (globalThis as { document?: unknown }).document = {
+      createElement: () => ({
+        style: {} as Record<string, string>,
+        click: () => clicks.push(1),
+        remove: () => undefined,
+      }),
+      body: { appendChild: () => undefined },
+    };
+    expect(hasNativeBridge()).toBe(false);
+    expect(openExternalUrl('https://example.com/release')).toBe('opened');
+    expect(clicks).toEqual([1]);
+    expect(saveTextFileToDevice('journal.csv', 'text/csv', 'a;b')).toBe(false);
   });
 });

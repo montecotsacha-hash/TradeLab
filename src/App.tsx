@@ -430,7 +430,7 @@ function AppShell() {
           ))}
           {isDetail ? (
             <div
-              key={`detail-${route.name}-${'id' in route ? route.id : ''}-${'section' in route ? route.section ?? '' : ''}-${'lessonId' in route ? route.lessonId ?? '' : ''}`}
+              key={`detail-${route.name}-${'id' in route ? route.id : ''}-${'lessonId' in route ? route.lessonId ?? '' : ''}`}
               className="detail-panel"
             >
               {detailContent}
