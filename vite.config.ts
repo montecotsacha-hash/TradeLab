@@ -53,8 +53,8 @@ export default defineConfig(({ mode }) => {
           display_override: ['standalone', 'minimal-ui'],
           launch_handler: { client_mode: 'navigate-existing' },
           orientation: 'any',
-          background_color: '#F7F9FF',
-          theme_color: '#6750A4',
+          background_color: '#FEF7FF',
+          theme_color: '#FEF7FF',
           categories: ['education', 'finance'],
           share_target: {
             action: './share-target',
@@ -92,7 +92,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest,txt}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest,txt,woff2}'],
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/\/api\//],
           cleanupOutdatedCaches: true,

@@ -1,4 +1,4 @@
-// Génère les icônes PNG de la PWA TradeLab à partir d'un SVG vectoriel.
+// Génère les icônes PNG de la PWA TradeLab à partir d'un SVG vectoriel (Material You clair).
 // Usage : npm run icons
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -7,6 +7,9 @@ import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'public', 'icons');
+
+// Violet Material 3 de base, identique à la couleur d’accent par défaut de l’application.
+const PRIMARY = '#6750A4';
 
 function logoSvg({ size, maskable = false, rounded = true }) {
   const pad = maskable ? size * 0.2 : size * 0.07;
@@ -17,16 +20,10 @@ function logoSvg({ size, maskable = false, rounded = true }) {
   const ty = pad;
   return `
 <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#586A82"/>
-      <stop offset="100%" stop-color="#2E7379"/>
-    </linearGradient>
-  </defs>
   ${maskable
-    ? `<rect x="0" y="0" width="${size}" height="${size}" fill="url(#bg)"/>`
+    ? `<rect x="0" y="0" width="${size}" height="${size}" fill="${PRIMARY}"/>`
     : `<rect x="0" y="0" width="${size}" height="${size}" fill="none"/>`}
-  <rect x="${tx}" y="${ty}" width="${inner}" height="${inner}" rx="${radius}" fill="url(#bg)"/>
+  <rect x="${tx}" y="${ty}" width="${inner}" height="${inner}" rx="${radius}" fill="${PRIMARY}"/>
   <g transform="translate(${tx} ${ty}) scale(${scale})">
     <path d="M14 42 L25 31 L33 37 L49 19" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M40 19 H49 V28" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -47,5 +44,5 @@ await mkdir(outDir, { recursive: true });
 await render('icon-192.png', 192);
 await render('icon-512.png', 512);
 await render('icon-maskable-512.png', 512, { maskable: true, rounded: false });
-await render('apple-touch-icon.png', 180, { rounded: false });
+await render('apple-touch-icon.png', 180, { maskable: true, rounded: false });
 console.log(`Icônes générées dans ${outDir}`);

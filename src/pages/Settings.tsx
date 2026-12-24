@@ -16,8 +16,6 @@ import {
   Info,
   LogOut,
   Mail,
-  Monitor,
-  Moon,
   Palette,
   RefreshCw,
   RotateCcw,
@@ -26,13 +24,12 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
-  Sun,
   Trash2,
   Upload,
   User,
   type LucideIcon,
 } from 'lucide-react';
-import type { AssetCategory, LearningGoalId, ThemeMode, TradingLevel } from '../types';
+import type { AssetCategory, LearningGoalId, TradingLevel } from '../types';
 import { ASSET_CATEGORIES, CURRENCY_LABELS, SUPPORTED_CURRENCIES } from '../data/assets';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
@@ -89,12 +86,6 @@ const LEVEL_LABELS: { value: TradingLevel; label: string }[] = [
   { value: 'beginner', label: 'Débutant' },
   { value: 'intermediate', label: 'Intermédiaire' },
   { value: 'advanced', label: 'Avancé' },
-];
-
-const THEME_OPTIONS: { value: ThemeMode; label: string; icon: LucideIcon }[] = [
-  { value: 'system', label: 'Automatique', icon: Monitor },
-  { value: 'light', label: 'Clair', icon: Sun },
-  { value: 'dark', label: 'Sombre', icon: Moon },
 ];
 
 export function SettingsPage({ section }: { section: string | null }) {
@@ -545,18 +536,8 @@ export function SettingsPage({ section }: { section: string | null }) {
               <span className="settings-card__icon" aria-hidden><Palette size={20} /></span>
               <div>
                 <h2 className="card-title">Apparence et animations</h2>
-                <p className="muted small">Palette Material You générée à partir de votre couleur d’accent, en thème clair ou sombre.</p>
+                <p className="muted small">Thème clair Material You appliqué à toute l’interface. Votre couleur d’accent génère la palette complète, comme sur Android.</p>
               </div>
-            </div>
-            <div className="field">
-              <span className="field__label">Thème</span>
-              <SegmentedButtons
-                label="Thème de l’application"
-                value={data.settings.theme}
-                onChange={(value) => actions.updateSettings({ theme: value })}
-                options={THEME_OPTIONS}
-              />
-              <p className="field__hint">« Automatique » suit le réglage clair/sombre de votre appareil.</p>
             </div>
             <div className="field">
               <span className="field__label">Couleur d’accent</span>
@@ -593,7 +574,7 @@ export function SettingsPage({ section }: { section: string | null }) {
                   placeholder="#586A82"
                   error={accentError}
                   className="accent-custom__field"
-                  hint="La palette complète (surfaces, conteneurs, tons) est recalculée automatiquement. TradeLab ne lit pas les couleurs du fond d’écran Android."
+                  hint="La palette complète (surfaces, conteneurs, tons) est recalculée automatiquement à partir de cette couleur, comme le thème dynamique Android."
                 />
               </div>
             </div>
@@ -609,7 +590,7 @@ export function SettingsPage({ section }: { section: string | null }) {
                   { value: 'full', label: 'Complètes' },
                 ]}
               />
-              <p className="field__hint">Les animations sont complètes par défaut, notamment pour la barre de navigation. Les profils existants réglés sur « Système » ont été passés une fois en « Complètes », mais ce choix reste modifiable. « Système » respecte la préférence de réduction des animations de votre appareil ; « Réduites » remplace les mouvements par des transitions discrètes.</p>
+              <p className="field__hint">« Complètes » anime les pages, la navigation et les chiffres. « Système » respecte le réglage de réduction des animations de votre appareil ; « Réduites » remplace les mouvements par des transitions discrètes.</p>
             </div>
           </Card>
 

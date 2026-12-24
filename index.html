@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F7F9FF" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FEF7FF" />
+    <meta name="color-scheme" content="light" />
     <meta name="format-detection" content="telephone=no" />
     <meta
       name="description"
@@ -18,8 +18,8 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>TradeLab — Apprendre les marchés</title>
     <style>
-      /* Styles critiques de l'écran de démarrage : affichage immédiat, sans attendre le bundle CSS. */
-      html { background: #f7f9ff; color-scheme: light dark; }
+      /* Styles critiques de l'écran de démarrage : thème clair Material You, sans attendre le bundle CSS. */
+      html { background: #fef7ff; color-scheme: light; }
       body { margin: 0; }
       .boot-splash {
         min-height: 100vh;
@@ -30,8 +30,8 @@
         justify-content: center;
         gap: 16px;
         padding: 24px;
-        background: #f7f9ff;
-        color: #1a1c1e;
+        background: #fef7ff;
+        color: #1d1b20;
         font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
         text-align: center;
       }
@@ -41,19 +41,14 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 24px;
-        background: linear-gradient(135deg, #6750a4, #2e7379);
-        color: #fff;
-        font-weight: 800;
-        font-size: 26px;
-        letter-spacing: -0.02em;
-        box-shadow: 0 16px 36px -12px rgb(103 80 164 / 0.55);
+        border-radius: 22px;
+        background: #6750a4;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 24px;
+        letter-spacing: 0;
       }
-      .boot-splash p { margin: 0; color: #4c5158; font-size: 14px; font-weight: 500; }
-      @media (prefers-color-scheme: dark) {
-        html, .boot-splash { background: #111318; color: #e3e2e6; }
-        .boot-splash p { color: #c4c6d0; }
-      }
+      .boot-splash p { margin: 0; color: #49454f; font-size: 14px; font-weight: 400; }
     </style>
   </head>
   <body>

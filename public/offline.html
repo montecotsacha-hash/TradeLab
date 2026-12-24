@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#6750A4" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FEF7FF" />
+    <meta name="color-scheme" content="light" />
     <title>Hors ligne — TradeLab</title>
     <style>
-      :root { color-scheme: light dark; }
+      :root { color-scheme: light; }
       * { box-sizing: border-box; }
       body {
         margin: 0;
@@ -16,39 +16,51 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
-        background: radial-gradient(70% 50% at 100% 0%, #ede7f6, transparent 70%), #f7f9ff;
-        color: #1a1c1e;
+        padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+        background: #fef7ff;
+        color: #1d1b20;
         font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
-        text-align: center;
       }
       main {
         width: 100%;
-        max-width: 440px;
-        padding: 32px 26px;
-        border-radius: 32px;
-        background: #ffffff;
-        box-shadow: 0 18px 44px -14px rgb(26 28 30 / 0.22);
+        max-width: 420px;
+        padding: 28px 24px 24px;
+        border-radius: 28px;
+        background: #f7f2fa;
       }
       .mark {
-        width: 72px;
-        height: 72px;
-        margin: 0 auto 18px;
+        width: 56px;
+        height: 56px;
+        margin: 0 0 20px;
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 24px;
-        background: linear-gradient(135deg, #6750a4, #2e7379);
-        color: #fff;
-        font-weight: 800;
-        font-size: 26px;
-        letter-spacing: -0.02em;
-        box-shadow: 0 14px 30px -10px rgb(103 80 164 / 0.6);
+        border-radius: 16px;
+        background: #6750a4;
+        color: #ffffff;
       }
-      h1 { margin: 0 0 10px; font-size: 24px; letter-spacing: -0.02em; }
-      p { margin: 0 0 12px; color: #4c5158; font-size: 14.5px; line-height: 1.55; }
-      ul { text-align: left; margin: 14px 0 22px; padding-left: 20px; color: #4c5158; font-size: 13.5px; line-height: 1.6; }
-      li + li { margin-top: 6px; }
+      h1 { margin: 0 0 8px; font-size: 24px; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em; }
+      p { margin: 0 0 14px; color: #49454f; font-size: 14.5px; line-height: 1.55; }
+      ul { margin: 0 0 22px; padding: 0; list-style: none; display: grid; gap: 10px; }
+      li {
+        display: flex;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: #fef7ff;
+        color: #49454f;
+        font-size: 13.5px;
+        line-height: 1.5;
+      }
+      li::before {
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        margin-top: 7px;
+        border-radius: 50%;
+        background: #6750a4;
+      }
       button {
         min-height: 48px;
         width: 100%;
@@ -56,29 +68,28 @@
         border: none;
         border-radius: 999px;
         background: #6750a4;
-        color: #fff;
+        color: #ffffff;
         font: inherit;
-        font-weight: 700;
+        font-size: 15px;
+        font-weight: 500;
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
-        transition: transform 140ms ease, background 140ms ease;
       }
       button:hover { background: #5a4494; }
-      button:active { transform: scale(0.97); }
-      small { display: block; margin-top: 16px; color: #6b7078; font-size: 11.5px; line-height: 1.5; }
-      @media (prefers-color-scheme: dark) {
-        body { background: radial-gradient(70% 50% at 100% 0%, #2a2438, transparent 70%), #111318; color: #e3e2e6; }
-        main { background: #1d1b20; box-shadow: 0 18px 44px -14px rgb(0 0 0 / 0.6); }
-        p, ul { color: #c4c6d0; }
-        small { color: #9a9ba5; }
-        button { background: #cfbcff; color: #2a1b52; }
-        button:hover { background: #dccdff; }
-      }
+      button:active { background: #4f3d84; }
+      small { display: block; margin-top: 16px; color: #79747e; font-size: 12px; line-height: 1.5; }
     </style>
   </head>
   <body>
     <main>
-      <div class="mark" aria-hidden="true">TL</div>
+      <div class="mark" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
+          <path d="M14 42 L25 31 L33 37 L49 19" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M40 19 H49 V28" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="25" cy="31" r="2.8" fill="#FFFFFF"/>
+          <circle cx="33" cy="37" r="2.8" fill="#FFFFFF"/>
+        </svg>
+      </div>
       <h1>Vous êtes hors ligne</h1>
       <p>TradeLab n’a pas pu charger cette page, car aucune connexion réseau n’est disponible.</p>
       <ul>

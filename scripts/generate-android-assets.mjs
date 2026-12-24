@@ -1,4 +1,4 @@
-// Génère les icônes de lancement Android et les écrans de démarrage TradeLab.
+// Génère les icônes de lancement Android et les écrans de démarrage TradeLab (Material You clair).
 // Usage : node scripts/generate-android-assets.mjs
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -8,21 +8,18 @@ import sharp from 'sharp';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const resDir = path.join(root, 'android', 'app', 'src', 'main', 'res');
 
-const GRADIENT = `
-  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0%" stop-color="#586A82"/>
-    <stop offset="100%" stop-color="#2E7379"/>
-  </linearGradient>`;
+// Palette Material 3 claire par défaut (accent violet, surface #FEF7FF).
+const PRIMARY = '#6750A4';
+const SURFACE = '#FEF7FF';
 
 function legacyIconSvg(size, shape) {
   const inset = size * 0.05;
   const inner = size - inset * 2;
   const bgShape =
     shape === 'round'
-      ? `<circle cx="${size / 2}" cy="${size / 2}" r="${inner / 2}" fill="url(#bg)"/>`
-      : `<rect x="${inset}" y="${inset}" width="${inner}" height="${inner}" rx="${inner * 0.24}" fill="url(#bg)"/>`;
+      ? `<circle cx="${size / 2}" cy="${size / 2}" r="${inner / 2}" fill="${PRIMARY}"/>`
+      : `<rect x="${inset}" y="${inset}" width="${inner}" height="${inner}" rx="${inner * 0.24}" fill="${PRIMARY}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    <defs>${GRADIENT}</defs>
     ${bgShape}
     <g transform="translate(${size * 0.2} ${size * 0.2}) scale(${(size * 0.6) / 64})">
       <path d="M14 42 L25 31 L33 37 L49 19" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -52,9 +49,8 @@ function splashSvg(width, height) {
   const x = Math.round((width - tile) / 2);
   const y = Math.round((height - tile) / 2);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-    <defs>${GRADIENT}</defs>
-    <rect width="${width}" height="${height}" fill="#F4F6FB"/>
-    <rect x="${x}" y="${y}" width="${tile}" height="${tile}" rx="${Math.round(tile * 0.3)}" fill="url(#bg)"/>
+    <rect width="${width}" height="${height}" fill="${SURFACE}"/>
+    <rect x="${x}" y="${y}" width="${tile}" height="${tile}" rx="${Math.round(tile * 0.3)}" fill="${PRIMARY}"/>
     <g transform="translate(${x + tile * 0.2} ${y + tile * 0.2}) scale(${(tile * 0.6) / 64})">
       <path d="M14 42 L25 31 L33 37 L49 19" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M40 19 H49 V28" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -108,9 +104,9 @@ await writeFile(
   path.join(resDir, 'values', 'ic_launcher_background.xml'),
   `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#586A82</color>
+    <color name="ic_launcher_background">${PRIMARY}</color>
 </resources>
 `,
 );
 
-console.log('✓ Icônes de lancement et écrans de démarrage Android générés.');
+console.log('✓ Icônes de lancement et écrans de démarrage Android générés (Material You clair).');

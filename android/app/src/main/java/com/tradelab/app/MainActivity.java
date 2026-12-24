@@ -24,6 +24,7 @@ import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -49,6 +50,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        applyLightSystemBars();
         applySystemBarInsets();
         registerDownloadReceiver();
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -81,6 +83,15 @@ public class MainActivity extends BridgeActivity {
         receiverRegistered = false;
         downloadReceiver = null;
         super.onDestroy();
+    }
+
+    /**
+     * Thème clair Material You : icônes sombres sur les barres système transparentes.
+     */
+    private void applyLightSystemBars() {
+        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(true);
+        controller.setAppearanceLightNavigationBars(true);
     }
 
     /**

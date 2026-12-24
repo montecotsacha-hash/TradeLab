@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Award,
   BarChart3,
   BookOpen,
   CheckCircle2,
@@ -9,7 +10,6 @@ import {
   GraduationCap,
   MessageCircle,
   RefreshCw,
-  Sparkles,
   Star,
   WifiOff,
   X,
@@ -155,7 +155,7 @@ export function HomePage() {
       <header className="home-greeting">
         <div className="home-greeting__text">
           <p className="eyebrow">{today}</p>
-          <h1 className="home-greeting__title">Bonjour{displayName ? `, ${displayName}` : ''} 👋</h1>
+          <h1 className="home-greeting__title">Bonjour{displayName ? `, ${displayName}` : ''}</h1>
           <p className="home-greeting__sub">
             {hasFirstSteps
               ? 'Bienvenue dans TradeLab. Explorez les marchés, suivez vos favoris ou ouvrez une leçon.'
@@ -244,7 +244,7 @@ export function HomePage() {
                   {streak.activeToday ? ' · validée' : ' · à entretenir'}
                 </span>
               ) : null}
-              <span className="meta-pill"><Sparkles size={14} aria-hidden /> {badges} badge{badges > 1 ? 's' : ''}</span>
+              <span className="meta-pill"><Award size={14} aria-hidden /> {badges} badge{badges > 1 ? 's' : ''}</span>
             </div>
           </div>
           <Progress value={overall.pct} label="Progression globale de la formation" />
@@ -263,7 +263,7 @@ export function HomePage() {
             ) : (
               <>
                 <div>
-                  <p className="home-progress__next-title">Parcours terminé 🎉</p>
+                  <p className="home-progress__next-title">Parcours terminé</p>
                   <p className="muted small">Relisez une leçon ou posez une question à TradeCoach.</p>
                 </div>
                 <Button variant="tonal" onClick={() => navigate('/academy')}>Revoir</Button>

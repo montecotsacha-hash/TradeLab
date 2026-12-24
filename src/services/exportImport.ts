@@ -59,7 +59,6 @@ function normalizeSettings(raw: UnknownRecord, nowIso: string, fallbackCurrency:
         typeof item === 'string' && validGoals.includes(item),
       )
     : [];
-  const themes = ['system', 'light', 'dark'];
   const motions = ['system', 'reduced', 'full'];
   const levels = ['beginner', 'intermediate', 'advanced'];
 
@@ -75,7 +74,8 @@ function normalizeSettings(raw: UnknownRecord, nowIso: string, fallbackCurrency:
     id: 'user',
     name: stringValue(raw.name, '').slice(0, 60),
     currency,
-    theme: typeof raw.theme === 'string' && themes.includes(raw.theme) ? (raw.theme as UserSettings['theme']) : 'system',
+    // L’application n’utilise plus que le thème clair Material You : les anciens profils sombres sont convertis.
+    theme: 'light',
     accentColor: normalizeAccentColor(raw.accentColor),
     motion,
     motionMigrated: true,

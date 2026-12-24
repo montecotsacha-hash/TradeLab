@@ -59,6 +59,24 @@ describe('Sauvegarde — réglage des retours haptiques', () => {
   });
 });
 
+describe('Thème clair unique', () => {
+  it('convertit les anciens thèmes sombre et système en thème clair', () => {
+    for (const legacyTheme of ['dark', 'system']) {
+      const stored = sanitizeStoredData(
+        { settings: { theme: legacyTheme, onboardingCompleted: true } },
+        '2026-12-24T10:00:00.000Z',
+      );
+      expect(stored?.settings.theme).toBe('light');
+
+      const backup = JSON.parse(JSON.stringify(createDefaultData('2026-12-24T10:00:00.000Z')));
+      backup.settings.theme = legacyTheme;
+      const restored = validateBackupData(backup);
+      expect(restored.ok).toBe(true);
+      if (restored.ok) expect(restored.data.settings.theme).toBe('light');
+    }
+  });
+});
+
 describe('Migration des anciennes données IndexedDB et sauvegardes JSON', () => {
   it('assainit un état local hérité de la v1/v2 (sans série, sans haptique, avec champs du simulateur)', () => {
     const legacy = {

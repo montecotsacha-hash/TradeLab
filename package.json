@@ -1,6 +1,6 @@
 {
   "name": "tradelab",
-  "version": "1.9.5",
+  "version": "2.0.0",
   "private": true,
   "description": "TradeLab — application pédagogique d’information sur les marchés (PWA installable et Android).",
   "type": "module",

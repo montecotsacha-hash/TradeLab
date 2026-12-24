@@ -15,7 +15,6 @@ import {
   Layers,
   Rocket,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
@@ -158,11 +157,6 @@ export function OnboardingPage() {
     return (
       <div className="onboarding onboarding--celebration">
         <div className="celebration" role="status" aria-live="polite">
-          <div className="celebration__confetti" aria-hidden>
-            {Array.from({ length: 14 }).map((_, index) => (
-              <span key={index} className={`celebration__dot celebration__dot--${(index % 5) + 1}`} style={{ animationDelay: `${index * 55}ms` }} />
-            ))}
-          </div>
           <motion.div
             className="celebration__logo"
             initial={{ scale: 0.4, opacity: 0, rotate: -12 }}
@@ -178,7 +172,7 @@ export function OnboardingPage() {
             Votre espace d’apprentissage est prêt.
           </motion.p>
           <motion.span className="celebration__badge" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.45 }}>
-            <Sparkles size={16} aria-hidden /> Learn. Practice. Improve.
+            <GraduationCap size={16} aria-hidden /> Apprendre · S’entraîner · Progresser
           </motion.span>
         </div>
       </div>
@@ -199,10 +193,10 @@ export function OnboardingPage() {
           <BrandMark size={96} />
         </motion.div>
         <motion.p className="onboarding__kicker" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.18 }}>
-          TradeLab
+          Bienvenue dans TradeLab
         </motion.p>
         <motion.h1 className="onboarding__tagline" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28 }}>
-          Learn. Practice. Improve.
+          Comprendre les marchés, une leçon à la fois.
         </motion.h1>
         <motion.p className="onboarding__lead" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.38 }}>
           Découvrez les marchés, suivez vos actifs favoris et progressez à votre rythme grâce à des leçons claires et un coach pédagogique.
@@ -365,7 +359,7 @@ export function OnboardingPage() {
               <Button
                 variant="filled"
                 size="lg"
-                trailingIcon={step === 2 ? Sparkles : ArrowRight}
+                trailingIcon={ArrowRight}
                 disabled={!canContinue}
                 onClick={goNext}
               >

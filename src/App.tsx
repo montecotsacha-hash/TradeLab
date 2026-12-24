@@ -13,7 +13,6 @@ import {
   MessageCircle,
   RefreshCw,
   Settings,
-  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { AppProvider, useApp } from './state/AppContext';
@@ -47,34 +46,24 @@ import { Avatar, Button, EmptyState, IconButton, SnackbarHost, cx } from './comp
 
 function useResolvedTheme() {
   const { data } = useApp();
-  const { theme, accentColor, motion: motionPref } = data.settings;
-  const [systemDark, setSystemDark] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
-  );
+  const { accentColor, motion: motionPref } = data.settings;
   const [systemReduced, setSystemReduced] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false,
   );
 
   useEffect(() => {
-    const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onDark = (event: MediaQueryListEvent) => setSystemDark(event.matches);
     const onMotion = (event: MediaQueryListEvent) => setSystemReduced(event.matches);
-    darkQuery.addEventListener('change', onDark);
     motionQuery.addEventListener('change', onMotion);
-    return () => {
-      darkQuery.removeEventListener('change', onDark);
-      motionQuery.removeEventListener('change', onMotion);
-    };
+    return () => motionQuery.removeEventListener('change', onMotion);
   }, []);
 
-  const isDark = theme === 'dark' || (theme === 'system' && systemDark);
   const reduced = motionPref === 'reduced' || (motionPref === 'system' && systemReduced);
 
+  // Thème clair Material You uniquement : la palette est recalculée à partir de la couleur d’accent.
   useEffect(() => {
-    const scheme = buildMaterialScheme(accentColor, isDark);
-    applySchemeToDocument(scheme);
-  }, [accentColor, isDark]);
+    applySchemeToDocument(buildMaterialScheme(accentColor, false));
+  }, [accentColor]);
 
   useEffect(() => {
     document.documentElement.dataset.motion = reduced ? 'reduced' : 'full';
@@ -84,7 +73,7 @@ function useResolvedTheme() {
     setHapticsEnabled(data.settings.hapticsEnabled);
   }, [data.settings.hapticsEnabled]);
 
-  return { isDark, reduced };
+  return { reduced };
 }
 
 function AppTheme({ children }: { children: ReactNode }) {
@@ -333,16 +322,14 @@ function AppShell() {
                       layoutId="nav-rail-indicator"
                       className="nav-indicator"
                       transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
-                    >
-                      <span key={highlightedTab ?? 'rail'} className="nav-shimmer" />
-                    </motion.span>
+                    />
                   ) : null}
                   <motion.span
                     className="nav-rail__icon"
-                    animate={active ? { scale: 1.12, rotate: [0, -10, 8, 0] } : { scale: 1, rotate: 0 }}
-                    transition={{ type: 'spring', stiffness: 430, damping: 16 }}
+                    animate={active ? { scale: 1.04, y: -1 } : { scale: 1, y: 0 }}
+                    transition={{ type: 'spring', stiffness: 430, damping: 24 }}
                   >
-                    <Icon size={22} strokeWidth={active ? 2.6 : 2} />
+                    <Icon size={22} strokeWidth={active ? 2.4 : 2} />
                   </motion.span>
                 </span>
                 <span className="nav-rail__label">{item.label}</span>
@@ -359,7 +346,7 @@ function AppShell() {
             transition={{ type: 'spring', stiffness: 500, damping: 30 }}
           >
             <span className="nav-rail__pill" aria-hidden>
-              <span className="nav-rail__icon"><Sparkles size={20} /></span>
+              <span className="nav-rail__icon"><MessageCircle size={20} /></span>
             </span>
             <span className="nav-rail__label">Coach</span>
           </motion.button>
@@ -462,20 +449,18 @@ function AppShell() {
             >
               <span className="bottom-nav__pill" aria-hidden>
                 {active ? (
-                  <motion.span
-                    layoutId="bottom-nav-indicator"
-                    className="bottom-nav__indicator"
-                    transition={{ type: 'spring', stiffness: 430, damping: 34, mass: 0.8 }}
-                  >
-                    <span key={highlightedTab ?? 'nav'} className="nav-shimmer" />
-                  </motion.span>
-                ) : null}
+                                      <motion.span
+                      layoutId="bottom-nav-indicator"
+                      className="bottom-nav__indicator"
+                      transition={{ type: 'spring', stiffness: 430, damping: 34, mass: 0.8 }}
+                    />
+                  ) : null}
                 <motion.span
                   className="bottom-nav__icon"
-                  animate={active ? { scale: 1.12, rotate: [0, -10, 8, 0] } : { scale: 1, rotate: 0 }}
-                  transition={{ type: 'spring', stiffness: 430, damping: 15 }}
+                  animate={active ? { scale: 1.04, y: -1 } : { scale: 1, y: 0 }}
+                  transition={{ type: 'spring', stiffness: 430, damping: 24 }}
                 >
-                  <Icon size={21} strokeWidth={active ? 2.6 : 2} />
+                  <Icon size={21} strokeWidth={active ? 2.4 : 2} />
                 </motion.span>
               </span>
               <span className="bottom-nav__label">{item.label}</span>

@@ -258,9 +258,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (patch) => {
       commitMutation((current, nowIso) => {
         // Tout réglage enregistré ici est postérieur à la migration : un choix explicite de « Système » est conservé.
-        const next: UserSettings = { ...current.settings, updatedAt: nowIso, motionMigrated: true };
+        // Thème clair Material You unique : tout réglage enregistré nettoie un ancien choix sombre ou automatique.
+        const next: UserSettings = { ...current.settings, updatedAt: nowIso, motionMigrated: true, theme: 'light' };
         if (patch.name !== undefined) next.name = String(patch.name).trim().slice(0, 60);
-        if (patch.theme !== undefined && ['system', 'light', 'dark'].includes(patch.theme)) next.theme = patch.theme;
         if (patch.accentColor !== undefined) next.accentColor = parseHexColor(patch.accentColor) ?? DEFAULT_ACCENT;
         if (patch.motion !== undefined && ['system', 'reduced', 'full'].includes(patch.motion)) next.motion = patch.motion;
         if (patch.hapticsEnabled !== undefined) next.hapticsEnabled = Boolean(patch.hapticsEnabled);

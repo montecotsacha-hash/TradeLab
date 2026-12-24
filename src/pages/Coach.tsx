@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Bot,
   CheckCircle2,
   Eraser,
   GraduationCap,
@@ -12,7 +11,6 @@ import {
   Send,
   Share2,
   ShieldCheck,
-  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -168,7 +166,7 @@ function MessageBubble({
   const terms = (message.terms ?? []).map((id) => getGlossaryTermById(id)).filter((term): term is GlossaryTerm => Boolean(term));
   return (
     <div className="coach-msg coach-msg--assistant">
-      <span className="coach-msg__avatar coach-msg__avatar--bot" aria-hidden><Bot size={17} /></span>
+      <span className="coach-msg__avatar coach-msg__avatar--bot" aria-hidden><MessageCircle size={16} /></span>
       <div className="coach-msg__bubble coach-msg__bubble--assistant">
         <div className="coach-msg__head">
           <strong>TradeCoach</strong>
@@ -317,7 +315,7 @@ export function CoachPage({ lessonId, draft = null }: { lessonId: string | null;
 
       <Card variant="tonal" className="coach-hero">
         <div className="coach-hero__main">
-          <span className="coach-hero__icon" aria-hidden><Sparkles size={28} /></span>
+          <span className="coach-hero__icon" aria-hidden><MessageCircle size={26} /></span>
           <div>
             <p className="eyebrow">Assistant pédagogique local</p>
             <h1 className="coach-hero__title">TradeCoach</h1>
@@ -359,8 +357,8 @@ export function CoachPage({ lessonId, draft = null }: { lessonId: string | null;
       <Card variant="filled" className="coach-chat">
         {messages.length === 0 ? (
           <div className="coach-welcome">
-            <span className="coach-welcome__icon" aria-hidden><Bot size={30} /></span>
-            <h2 className="coach-welcome__title">Bonjour, je suis TradeCoach 👋</h2>
+            <span className="coach-welcome__icon" aria-hidden><MessageCircle size={28} /></span>
+            <h2 className="coach-welcome__title">Bonjour, je suis TradeCoach</h2>
             <p className="coach-welcome__text">
               Je peux expliquer une notion, détailler un calcul ou vous aider à interpréter une donnée de marché. Choisissez une question ci-dessous ou écrivez la vôtre.
             </p>

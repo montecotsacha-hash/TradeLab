@@ -11,8 +11,8 @@ import {
   GraduationCap,
   HelpCircle,
   Lightbulb,
+  MessageCircle,
   RotateCcw,
-  Sparkles,
   Target,
   X,
   XCircle,
@@ -28,7 +28,6 @@ import { navigate, lessonRoute, coachRoute } from '../router';
 import type { StreakAttemptOutcome } from '../domain/streak';
 import { haptic } from '../services/native';
 import { LessonIllustration } from '../components/LessonIllustration';
-import { Mascot } from '../components/Mascot';
 import { Button, Card, cx } from '../components/ui';
 
 const PASS_THRESHOLD = 75;
@@ -196,7 +195,9 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
     stepContent = (
       <div className="duo-card duo-card--intro">
         <div className="duo-intro">
-          <Mascot size={132} className="duo-intro__mascot" mood="happy" />
+          <span className="duo-intro__badge" aria-hidden>
+            <BookOpen size={30} />
+          </span>
           <div className="duo-bubble">
             <p className="duo-kicker">Unité {module?.order} · Leçon {globalIndex + 1} sur {LESSONS.length}</p>
             <h1 className="duo-card__title duo-card__title--hero">{lesson.title}</h1>
@@ -209,7 +210,7 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
           <span className="duo-pill"><Target size={14} aria-hidden /> {PASS_THRESHOLD} % pour valider</span>
           {lesson.coachPrompt ? (
             <button type="button" className="duo-pill duo-pill--action" onClick={() => navigate(coachRoute(lesson.id))}>
-              <Sparkles size={14} aria-hidden /> TradeCoach
+              <MessageCircle size={14} aria-hidden /> TradeCoach
             </button>
           ) : null}
         </div>
@@ -405,7 +406,7 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
           </dl>
         </div>
         <button type="button" className="duo-secondary duo-secondary--block" onClick={() => navigate(coachRoute(lesson.id))}>
-          <Sparkles size={17} aria-hidden /> Reprendre cette leçon avec TradeCoach
+          <MessageCircle size={17} aria-hidden /> Reprendre cette leçon avec TradeCoach
         </button>
       </div>
     );
@@ -416,22 +417,9 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
     const offset = circumference * (1 - Math.max(0, Math.min(100, score)) / 100);
     stepContent = (
       <div className="duo-done">
-        {!reduced ? (
-          <div className="duo-confetti" aria-hidden>
-            {Array.from({ length: 28 }).map((_, index) => (
-              <span
-                key={index}
-                className={`duo-confetti__piece duo-confetti__piece--${index % 5}`}
-                style={{
-                  left: `${(index * 37 + 9) % 100}%`,
-                  animationDelay: `${(index % 9) * 0.11}s`,
-                  animationDuration: `${2.1 + (index % 5) * 0.32}s`,
-                }}
-              />
-            ))}
-          </div>
-        ) : null}
-        <Mascot size={148} mood={passed ? 'cheer' : 'sad'} />
+        <span className={cx('duo-done__badge', passed ? 'is-passed' : 'is-failed')} aria-hidden>
+          {passed ? <GraduationCap size={42} /> : <Target size={42} />}
+        </span>
         <p className="duo-kicker">{passed ? 'Leçon terminée' : 'Presque terminé'}</p>
         <h2 className="duo-done__title">{passed ? 'Bravo, leçon validée !' : 'Encore un petit effort'}</h2>
         {passed && streakOutcome && streakOutcome.current > 0 ? (

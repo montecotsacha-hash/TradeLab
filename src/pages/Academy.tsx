@@ -6,12 +6,12 @@ import {
   Check,
   Compass,
   Flame,
+  GraduationCap,
   Lock,
   MessageCircle,
   Play,
   Scale,
   ShieldCheck,
-  Sparkles,
   Sprout,
   Target,
   Trophy,
@@ -29,7 +29,6 @@ import {
 import { getStreakSummary, getStreakWeek } from '../domain/streak';
 import { navigate, lessonRoute, coachRoute } from '../router';
 import { Progress, cx } from '../components/ui';
-import { Mascot } from '../components/Mascot';
 
 const BADGE_ICONS: Record<BadgeDefinition['icon'], typeof Sprout> = {
   seedling: Sprout,
@@ -87,8 +86,8 @@ function LessonNode({
         initial={{ opacity: 0, y: 18, scale: 0.82 }}
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
         viewport={{ once: true, amount: 0.25 }}
-        whileHover={{ y: -4 }}
-        whileTap={{ scale: 0.92, y: 5 }}
+        whileHover={{ y: -2 }}
+        whileTap={{ scale: 0.96 }}
         transition={{ type: 'spring', stiffness: 340, damping: 21, delay: Math.min(index * 0.05, 0.25) }}
       >
         {isCurrent ? (
@@ -99,7 +98,7 @@ function LessonNode({
             transition={{ y: { duration: 1.6, repeat: Infinity, ease: 'easeInOut' }, opacity: { duration: 0.3 }, scale: { duration: 0.3 } }}
             aria-hidden
           >
-            {state === 'current' ? 'COMMENCER' : 'REPRENDRE'}
+            {state === 'current' ? 'Commencer' : 'Reprendre'}
           </motion.span>
         ) : null}
         <span className="duo-node__circle" aria-hidden>
@@ -163,7 +162,9 @@ export function AcademyPage() {
                   : `Tu as terminé les ${overall.total} leçons. Révise une leçon ou interroge TradeCoach sur un point précis.`}
             </p>
           </div>
-          <Mascot size={136} mood={overall.completed > 0 && overall.completed < overall.total ? 'cheer' : 'happy'} className="duo-hero__mascot" />
+          <span className="duo-hero__badge" aria-hidden>
+            <GraduationCap size={26} strokeWidth={2.2} />
+          </span>
         </div>
 
         {/* Série d'apprentissage (streak) */}
@@ -241,8 +242,7 @@ export function AcademyPage() {
             type="button"
             className="duo-cta"
             onClick={startLesson}
-            whileHover={{ y: -2 }}
-            whileTap={{ y: 4, scale: 0.985 }}
+            whileTap={{ scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 480, damping: 24 }}
           >
             <Play size={20} fill="currentColor" aria-hidden />
@@ -253,7 +253,7 @@ export function AcademyPage() {
                 : 'Réviser une leçon'}
           </motion.button>
           <button type="button" className="duo-hero__coach" onClick={() => navigate(coachRoute())}>
-            <Sparkles size={16} aria-hidden /> Demander à TradeCoach
+            <MessageCircle size={16} aria-hidden /> Demander à TradeCoach
           </button>
         </div>
       </section>
@@ -336,7 +336,7 @@ export function AcademyPage() {
       {/* TradeCoach */}
       <section className="duo-coach">
         <div className="duo-coach__icon" aria-hidden>
-          <Sparkles size={26} />
+          <MessageCircle size={24} />
         </div>
         <div className="duo-coach__text">
           <p className="eyebrow">Assistant pédagogique local</p>
