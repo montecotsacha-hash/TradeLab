@@ -14,7 +14,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="TradeLab" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="./icons/favicon-48.png" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>TradeLab — Apprendre les marchés</title>
     <style>
@@ -36,17 +38,10 @@
         text-align: center;
       }
       .boot-splash__mark {
-        width: 68px;
-        height: 68px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        width: 76px;
+        height: 76px;
+        display: block;
         border-radius: 22px;
-        background: #6750a4;
-        color: #ffffff;
-        font-weight: 700;
-        font-size: 24px;
-        letter-spacing: 0;
       }
       .boot-splash p { margin: 0; color: #49454f; font-size: 14px; font-weight: 400; }
     </style>
@@ -54,7 +49,7 @@
   <body>
     <div id="root">
       <div class="boot-splash" aria-hidden="true">
-        <div class="boot-splash__mark">TL</div>
+        <img class="boot-splash__mark" src="./icons/icon-192.png" width="76" height="76" alt="" />
         <p>Chargement de TradeLab…</p>
       </div>
     </div>

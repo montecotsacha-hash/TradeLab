@@ -570,10 +570,6 @@ button.chip:active {
   margin-left: -8px;
 }
 
-.topbar__brand-mobile {
-  display: none;
-}
-
 .topbar__title,
 .topbar__title--page {
   display: inline;
@@ -640,6 +636,14 @@ button.chip:active {
   color: var(--md-on-error-container);
 }
 
+.brand-mark {
+  display: block;
+  flex: none;
+  border-radius: 22%;
+  object-fit: contain;
+  user-select: none;
+}
+
 .brand-wordmark__text {
   font-size: 20px;
   font-weight: 500;
@@ -664,7 +668,8 @@ button.chip:active {
   animation: tl-rail-enter 420ms var(--ease-emph) both;
 }
 
-.nav-rail__brand svg {
+.nav-rail__brand svg,
+.nav-rail__brand img {
   animation: none;
 }
 

@@ -1,48 +1,81 @@
-// Génère les icônes PNG de la PWA TradeLab à partir d'un SVG vectoriel (Material You clair).
+// Génère les icônes PWA et favicons TradeLab à partir de src/assets/logo.png.
 // Usage : npm run icons
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { BRAND_BLACK, logoPng, markPng, root } from './brand-assets.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'public', 'icons');
-
-// Violet Material 3 de base, identique à la couleur d’accent par défaut de l’application.
-const PRIMARY = '#6750A4';
-
-function logoSvg({ size, maskable = false, rounded = true }) {
-  const pad = maskable ? size * 0.2 : size * 0.07;
-  const inner = size - pad * 2;
-  const radius = rounded ? inner * 0.3 : 0;
-  const scale = inner / 64;
-  const tx = pad;
-  const ty = pad;
-  return `
-<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  ${maskable
-    ? `<rect x="0" y="0" width="${size}" height="${size}" fill="${PRIMARY}"/>`
-    : `<rect x="0" y="0" width="${size}" height="${size}" fill="none"/>`}
-  <rect x="${tx}" y="${ty}" width="${inner}" height="${inner}" rx="${radius}" fill="${PRIMARY}"/>
-  <g transform="translate(${tx} ${ty}) scale(${scale})">
-    <path d="M14 42 L25 31 L33 37 L49 19" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M40 19 H49 V28" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="25" cy="31" r="2.8" fill="#FFFFFF"/>
-    <circle cx="33" cy="37" r="2.8" fill="#FFFFFF"/>
-  </g>
-</svg>`;
-}
-
-async function render(filename, size, options = {}) {
-  const svg = Buffer.from(logoSvg({ size, ...options }));
-  const target = path.join(outDir, filename);
-  await sharp(svg).png({ compressionLevel: 9 }).toFile(target);
-  console.log(`✓ ${filename} (${size}×${size})`);
-}
-
 await mkdir(outDir, { recursive: true });
-await render('icon-192.png', 192);
-await render('icon-512.png', 512);
-await render('icon-maskable-512.png', 512, { maskable: true, rounded: false });
-await render('apple-touch-icon.png', 180, { maskable: true, rounded: false });
-console.log(`Icônes générées dans ${outDir}`);
+
+async function writeIcon(filename, buffer) {
+  await writeFile(path.join(outDir, filename), buffer);
+  console.log(`✓ ${filename}`);
+}
+
+// Icônes « any » : logo complet, coins arrondis transparents.
+await writeIcon('icon-192.png', await logoPng(192));
+await writeIcon('icon-512.png', await logoPng(512));
+
+// Icône maskable : fond noir plein, symbole blanc centré dans la zone sûre.
+const maskableMark = await markPng(Math.round(512 * 0.6));
+const maskable = await sharp({
+  create: { width: 512, height: 512, channels: 4, background: BRAND_BLACK },
+})
+  .composite([{ input: maskableMark, gravity: 'center' }])
+  .png({ compressionLevel: 9 })
+  .toBuffer();
+await writeIcon('icon-maskable-512.png', maskable);
+
+// Icône Apple : logo complet sur fond noir plein (iOS applique son propre masque).
+await writeIcon('apple-touch-icon.png', await logoPng(180, { flatten: true }));
+
+// Favicons : tuile noire arrondie avec le symbole seul, lisible aux petites tailles.
+async function faviconTile(size) {
+  const tile = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${(size * 0.225).toFixed(2)}" fill="${BRAND_BLACK}"/></svg>`,
+  );
+  const mark = await markPng(Math.round(size * 0.68));
+  return sharp(tile)
+    .composite([{ input: mark, gravity: 'center' }])
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
+
+const favicon32 = await faviconTile(32);
+const favicon48 = await faviconTile(48);
+await writeIcon('favicon-32.png', favicon32);
+await writeIcon('favicon-48.png', favicon48);
+
+// favicon.ico : conteneur ICO avec les tailles 32 et 48 (PNG intégrés).
+function buildIco(entries) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(entries.length, 4);
+  const directory = Buffer.alloc(16 * entries.length);
+  let offset = 6 + directory.length;
+  entries.forEach(([size, png], index) => {
+    const at = index * 16;
+    directory.writeUInt8(size >= 256 ? 0 : size, at);
+    directory.writeUInt8(size >= 256 ? 0 : size, at + 1);
+    directory.writeUInt8(0, at + 2);
+    directory.writeUInt8(0, at + 3);
+    directory.writeUInt16LE(1, at + 4);
+    directory.writeUInt16LE(32, at + 6);
+    directory.writeUInt32LE(png.length, at + 8);
+    directory.writeUInt32LE(offset, at + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([header, directory, ...entries.map(([, png]) => png)]);
+}
+
+await writeFile(
+  path.join(root, 'public', 'favicon.ico'),
+  buildIco([
+    [32, favicon32],
+    [48, favicon48],
+  ]),
+);
+console.log('✓ favicon.ico');
+console.log(`Icônes PWA et favicons générés dans ${outDir}`);

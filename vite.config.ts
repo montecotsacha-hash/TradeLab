@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: null,
-        includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'offline.html'],
+        includeAssets: ['favicon.ico', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'offline.html'],
         manifest: {
           name: 'TradeLab — Apprendre les marchés',
           short_name: 'TradeLab',

@@ -39,7 +39,7 @@ import { LessonDetailPage } from './pages/LessonDetail';
 import { CoachPage } from './pages/Coach';
 import { SettingsPage } from './pages/Settings';
 import { NotificationsSheet } from './components/NotificationsSheet';
-import { BrandMark, BrandWordmark } from './components/Brand';
+import { BrandMark } from './components/Brand';
 import { Avatar, Button, EmptyState, IconButton, SnackbarHost, cx } from './components/ui';
 
 // ── Thème Material You + préférence d'animations ─────────────────────────────
@@ -375,12 +375,7 @@ function AppShell() {
                 <span className="topbar__title">{routeTitle(route)}</span>
               </>
             ) : (
-              <>
-                <span className="topbar__brand-mobile">
-                  <BrandWordmark compact />
-                </span>
-                <span className="topbar__title topbar__title--page">{routeTitle(route)}</span>
-              </>
+              <span className="topbar__title topbar__title--page">{routeTitle(route)}</span>
             )}
           </div>
           <div className="topbar__right">

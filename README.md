@@ -1,67 +1,132 @@
+<div align="center">
+
+<img src="public/icons/icon-192.png" width="132" height="132" alt="Logo TradeLab">
+
 # TradeLab
 
-**Apprendre les marchés, suivre ses actifs favoris et progresser à son rythme.**
+**Comprendre les marchés, une leçon à la fois.**
 
-TradeLab est une application pédagogique d'information sur les marchés, installable (PWA Android / Windows / macOS et application Android via Capacitor). Elle fonctionne **entièrement en local**, sans compte obligatoire, sans courtier et **sans clé API côté client** : les cotations réelles sont fournies par le proxy de marché intégré (Yahoo Finance par défaut, Twelve Data si une clé serveur est configurée), avec un accès public direct en secours.
+Application pédagogique d'information sur les marchés : 150 leçons, un coach local, vos actifs favoris et des cotations réelles — dans une interface claire **Material You** fidèle à Android.
 
-> ⚠️ **Avertissement** — TradeLab est un outil pédagogique d'information sur les marchés. Ses contenus ne constituent pas des conseils financiers ni des incitations à investir. Aucune transaction réelle n'est possible. Les performances passées ne préjugent pas des résultats futurs.
+[![Site en ligne](https://img.shields.io/badge/Site%20en%20ligne-tradelab.freebuff.site-6750A4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://tradelab.freebuff.site)
+[![Dernière release](https://img.shields.io/github/v/release/montecotsacha-hash/TradeLab?style=for-the-badge&label=release&color=512799)](https://github.com/montecotsacha-hash/TradeLab/releases/latest)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-00612E?style=for-the-badge)](LICENSE)
 
-## Fonctionnalités
+<img src="https://img.shields.io/badge/React%2019-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19">
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite">
+<img src="https://img.shields.io/badge/Material%20You-6750A4?style=flat-square" alt="Material You">
+<img src="https://img.shields.io/badge/PWA-5A0FC8?style=flat-square&logo=pwa&logoColor=white" alt="PWA">
+<img src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android">
+<img src="https://img.shields.io/badge/Capacitor-119EFF?style=flat-square&logo=capacitor&logoColor=white" alt="Capacitor">
 
-| Domaine | Détails |
-|---|---|
-| **Accueil** | Salutation et date, watchlist (prix, variation, mini-tendance, retrait rapide), progression Academy (leçons terminées, série, badges, prochaine leçon), raccourcis (favori, leçon, marchés, TradeCoach), premiers pas, alertes d'état (hors ligne, stockage, synchronisation, données de marché). |
-| **Marchés** | Catalogue de 5 classes d'actifs (cryptomonnaies, actions et ETF, Forex, indices, matières premières), recherche, filtres par catégorie, tri alphabétique ou par variation, favoris. |
-| **Fiche actif** | Cours en direct ou différé, variation, badge de fraîcheur, graphique historique (1 j, 1 sem., 1 mois, 1 an, 5 ans), repères de séance, informations sur l'instrument, ajout aux favoris. |
-| **Academy** | 150 leçons réparties dans 30 modules, quiz, exercices, badges, série d'apprentissage, glossaire de plus de 40 termes, progression enregistrée localement. |
-| **TradeCoach** | Assistant pédagogique 100 % local : réponses structurées (faits, hypothèses, incertitudes), suggestions par niveau et par leçon, glossaire intégré, refus des signaux d'achat/vente et des prédictions. |
-| **Paramètres** | Profil (nom, niveau, marchés, objectifs), devise principale, apparence Material You clair (couleur d'accent, animations, haptique), application (installation, mises à jour, stockage), données (export/import JSON, réinitialisations), synchronisation cloud facultative. |
-| **Onboarding** | 3 étapes : bienvenue, profil (nom, devise, marchés, niveau), objectifs pédagogiques. Affiché uniquement au premier lancement. |
-| **Synchronisation facultative** | Compte Supabase par lien magique, règles Row Level Security, fusion et résolution des conflits avec copie locale de sécurité. Sans configuration, l'application reste 100 % locale. |
+[🌐 Tester le site](https://tradelab.freebuff.site) · [📦 Télécharger l'APK](https://github.com/montecotsacha-hash/TradeLab/releases/latest) · [📋 Journal des modifications](CHANGELOG.md)
 
-## Données de marché
+</div>
 
-- **Source réelle uniquement** : l'application interroge le proxy `/api/market` (Yahoo Finance par défaut, Twelve Data si une clé est configurée côté serveur). Si le proxy est injoignable, elle tente un accès direct (Yahoo Finance, Binance pour la crypto, ExchangeRate-API pour le Forex).
-- **Aucun cours inventé** : si un actif n'est pas couvert ou si la donnée est trop ancienne, l'application affiche « Indisponible » ou « Périmé ».
-- Chaque cotation indique sa source, son mode (temps réel ou différé) et son heure de collecte.
-- La clé d'un fournisseur payant reste côté serveur et n'est jamais exposée au navigateur.
+---
 
-## Données personnelles et stockage
+## 🎬 Aperçu en vidéo
 
-- Toutes les données (préférences, progression Academy, série, favoris, conversation TradeCoach) sont stockées dans **IndexedDB sur l'appareil** (base `tradelab`, version 3). Aucun mot de passe, aucune donnée bancaire, aucun identifiant de courtier.
-- **Export / import JSON** : sauvegarde complète et validée. Les anciennes sauvegardes contenant des champs de simulation (portefeuille, positions, transactions, journal, relevés) restent lisibles : ces champs sont ignorés et la base est nettoyée à la migration.
-- Réinitialisations confirmées : formation seule ou application entière.
+<a href="docs/media/demo.mp4">
+  <img src="docs/media/demo.gif" width="860" alt="Démonstration vidéo de TradeLab : accueil, marchés, academy, leçon, TradeCoach et réglages">
+</a>
 
-## Application installable et Android
+<p align="center"><sub>▶️ Aperçu accéléré (19 s) — <a href="docs/media/demo.mp4"><b>voir la vidéo complète en HD</b></a> (38 s, MP4, 1280×800)</sub></p>
 
-- **Interface** : thème clair Material You (style Android) sur toute l'interface — surfaces tonales plates, coins arrondis, typographie Roboto embarquée, palette recalculée à partir de la couleur d'accent, transitions de page en fondu et léger glissement (réglage « Animations » : complètes, système ou réduites).
-- **PWA** : manifest complet (icônes 192/512/maskable, raccourcis Accueil, Academy, Marchés, `share_target`), service worker généré au build, page de repli `offline.html`, mode hors ligne pour les leçons, le glossaire, les favoris et les préférences.
-- **Mises à jour** : bandeau « Nouvelle version disponible » pour la PWA ; dans l'APK Android, vérification de la dernière release GitHub et téléchargement de l'APK dans l'application.
-- **Confort natif** : bouton Retour Android qui ferme d'abord une feuille ou une boîte de dialogue, tirer vers le bas pour actualiser les cours (Accueil, Marchés), balayer horizontalement pour changer d'onglet, feuilles glissables, retours haptiques réglables, badge de notifications non lues, partage natif et partage entrant Android vers TradeCoach.
-- **Version** : 2.0.0 (`versionCode` 21 pour l'APK).
+## 📸 Captures d'écran
 
-## Routes
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/01-accueil.png" width="240" alt="Accueil"><br><sub><b>🏠 Accueil</b><br>Watchlist, progression et raccourcis</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/02-marches.png" width="240" alt="Marchés"><br><sub><b>📊 Marchés</b><br>5 classes d'actifs, filtres et cotations réelles</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/03-academy.png" width="240" alt="Academy"><br><sub><b>🎓 Academy</b><br>Série, badges et parcours en 30 modules</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/04-lecon.png" width="240" alt="Leçon"><br><sub><b>📝 Leçon</b><br>Exercices corrigés et feedback immédiat</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/05-coach.png" width="240" alt="TradeCoach"><br><sub><b>💬 TradeCoach</b><br>Réponses structurées, 100 % locales</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/06-reglages.png" width="240" alt="Réglages"><br><sub><b>🎨 Réglages</b><br>Couleur d'accent et palette Material You</sub></td>
+  </tr>
+</table>
 
-Le routeur utilise le hash : `#/home`, `#/markets`, `#/asset/:id`, `#/academy`, `#/academy/lesson/:id`, `#/academy/coach`, `#/settings`. Les anciennes adresses `#/simulator` et `#/journal` redirigent vers l'accueil. Les onglets déjà visités restent montés pour conserver leur état.
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/desktop-accueil.png" width="100%" alt="Accueil sur ordinateur"><br><sub><b>🖥️ Accueil sur ordinateur</b> — rail latéral et vue d'ensemble</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/desktop-marches.png" width="100%" alt="Marchés sur ordinateur"><br><sub><b>📈 Marchés sur ordinateur</b> — cartes, sparklines et favoris</sub></td>
+  </tr>
+</table>
 
-## Technologies et structure
+## ✨ En un coup d'œil
 
-- **Front** : React 19, TypeScript, Vite, Motion, Recharts, Lucide, decimal.js, idb, Supabase JS, vite-plugin-pwa, Capacitor.
-- **Contenus** : `src/data/lessons/` (150 leçons), `src/data/glossary.ts`, `src/data/assets.ts` et `shared/assets.json`.
-- **Logique** : `src/domain/` (formatage, fraîcheur des cotations, série, académie), `src/services/` (IndexedDB, export/import, marché, coach, synchronisation, appareil), `src/state/` (contexte applicatif et interface), `src/pages/` (Onboarding, Home, Markets, AssetDetail, Academy, LessonDetail, Coach, Settings), `src/components/`.
-- **Serveur** : `server/index.mjs` et `server/market-api.mjs` pour le proxy de marché et le service de l'application.
+| | Fonction | Mini description |
+|---|---|---|
+| 🏠 | **Accueil** | Salutation, watchlist en direct, progression Academy, série, badges et raccourcis. |
+| 📊 | **Marchés** | 34 actifs : cryptos, actions et ETF, Forex, indices, matières premières. Recherche, filtres, tri et favoris. |
+| 🔎 | **Fiche actif** | Cours et variation, graphique 1 j à 5 ans, repères de séance, ajout aux favoris. |
+| 🎓 | **Academy** | 150 leçons en 30 modules, quiz, exercices numériques, glossaire et série d'apprentissage. |
+| 💬 | **TradeCoach** | Assistant pédagogique local : faits, hypothèses, incertitudes. Aucun signal d'achat ou de vente. |
+| 🎨 | **Material You** | Thème clair unique, style Android, Roboto embarquée. La couleur d'accent recalcule toute la palette. |
+| 📱 | **Android & PWA** | Application installable, hors ligne, mises à jour intégrées et gestes natifs (tirer pour actualiser, balayage). |
+| 🔐 | **Vie privée** | Tout reste sur l'appareil (IndexedDB). Export / import JSON, synchronisation cloud facultative. |
 
-## Commandes
+## 🎨 Identité & palette Material You
+
+<img src="docs/media/palette.png" width="100%" alt="Palette Material You de TradeLab">
+
+- **Logo** : monogramme noir et blanc « T » en graphique boursier, avec le mot-symbole TRADELAB. Il est décliné sur le site, l'application, les icônes PWA et Android, les favicons et la page hors ligne.
+- **Thème** : clair uniquement, surfaces tonales plates, coins arrondis et transitions de page en fondu-glissé.
+- **Couleurs** : 9 accents prédéfinis (Violet, Indigo, Bleu océan, Turquoise, Vert menthe, Ambre, Orange brûlé, Rose orchidée, Framboise) ou code hexadécimal personnalisé. La palette complète est recalculée automatiquement, comme le thème dynamique Android.
+
+## 🚀 Démarrage rapide
+
+Prérequis : Node.js 22 ou plus récent, npm.
 
 ```bash
 npm install
 npm run dev            # serveur de développement (127.0.0.1:5173) avec proxy de marché
 npm test               # tests Vitest
 npm run build          # vérification TypeScript + build PWA dans dist/
+npm run icons          # régénère icônes PWA et Android depuis src/assets/logo.png
 npm run android:sync   # build web + synchronisation Capacitor
 npm run android:build  # APK debug (android/gradlew.bat assembleDebug)
 ```
 
-## Licence
+## 📱 Android & PWA
 
-MIT — voir [LICENSE](LICENSE). TradeLab est un outil pédagogique d'information sur les marchés ; ses contenus ne constituent ni des conseils financiers ni des incitations à investir.
+- **PWA** : manifest complet (icônes 192/512/maskable, raccourcis Accueil, Academy, Marchés, partage entrant), service worker généré au build, page de repli hors ligne, polices et icônes précachées.
+- **Android** : application Capacitor (`com.tradelab.app`), thème clair et barres système à icônes sombres, icône adaptative et écran de démarrage au nouveau logo.
+- **Confort natif** : bouton Retour Android, tirer pour actualiser, balayage entre onglets, feuilles glissables, retours haptiques réglables, partage natif.
+- **Mises à jour** : l'APK vérifie la dernière release GitHub et se télécharge dans l'application.
+- **Version actuelle** : `2.0.1` — `versionCode` 22. APK debug fourni dans les releases (installation manuelle, non signé pour le Play Store).
+
+## 📈 Données de marché
+
+- **Cotations réelles uniquement** : proxy `/api/market` (Yahoo Finance par défaut, Twelve Data si une clé serveur est configurée), puis accès direct en secours. Aucun cours inventé : un actif non couvert affiche « Indisponible » ou « Périmé ».
+- Chaque cotation indique sa source, son mode (temps réel ou différé) et son heure de collecte. La clé d'un fournisseur payant reste côté serveur.
+- **Données personnelles** : préférences, progression, favoris et conversation TradeCoach sont stockés dans IndexedDB (base `tradelab`, version 3). Aucun compte obligatoire, aucune donnée bancaire, aucune transaction réelle.
+- **Synchronisation facultative** : compte Supabase par lien magique, règles Row Level Security, fusion et copie locale de sécurité.
+
+> ⚠️ **Avertissement** — TradeLab est un outil pédagogique d'information sur les marchés. Ses contenus ne constituent pas des conseils financiers ni des incitations à investir. Les performances passées ne préjugent pas des résultats futurs.
+
+## 🧱 Stack & structure
+
+- **Front** : React 19, TypeScript, Vite, Motion, Recharts, Lucide, decimal.js, idb, Supabase JS, vite-plugin-pwa, Capacitor.
+- **Contenus** : `src/data/lessons/` (150 leçons), `src/data/glossary.ts`, `src/data/assets.ts`, `shared/assets.json`.
+- **Logique** : `src/domain/` (formatage, fraîcheur, série, académie), `src/services/` (IndexedDB, marché, coach, synchronisation, mise à jour), `src/state/`, `src/pages/`, `src/components/`.
+- **Styles** : `src/styles/material-you.css` (thème clair Material You), `src/assets/fonts/roboto.woff2`, `src/assets/logo.png`.
+- **Serveur** : `server/index.mjs` et `server/market-api.mjs` (proxy de marché et service de l'application compilée).
+- **Routes** : `#/home`, `#/markets`, `#/asset/:id`, `#/academy`, `#/academy/lesson/:id`, `#/academy/coach`, `#/settings`.
+
+## 📦 Releases & journal
+
+Chaque release GitHub contient une **liste courte** de ce qui a changé :
+
+- ✅ **Ajouté** — les nouveautés.
+- 🔧 **Modifié** — les changements et corrections.
+- 🗑️ **Retiré** — ce qui a été supprimé.
+
+👉 [Toutes les releases](https://github.com/montecotsacha-hash/TradeLab/releases) · [Journal des modifications](CHANGELOG.md) · [Modèle de notes](.github/RELEASE_TEMPLATE.md)
+
+## 📄 Licence
+
+MIT — voir [LICENSE](LICENSE).

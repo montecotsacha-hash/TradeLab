@@ -1,63 +1,46 @@
-// Génère les icônes de lancement Android et les écrans de démarrage TradeLab (Material You clair).
+// Génère les icônes de lancement Android et les écrans de démarrage TradeLab
+// à partir de src/assets/logo.png (logo noir et blanc, fond d'écran clair Material You).
 // Usage : node scripts/generate-android-assets.mjs
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { BRAND_BLACK, logoPng, markPng, root, SPLASH_SURFACE } from './brand-assets.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const resDir = path.join(root, 'android', 'app', 'src', 'main', 'res');
 
-// Palette Material 3 claire par défaut (accent violet, surface #FEF7FF).
-const PRIMARY = '#6750A4';
-const SURFACE = '#FEF7FF';
-
-function legacyIconSvg(size, shape) {
-  const inset = size * 0.05;
-  const inner = size - inset * 2;
-  const bgShape =
-    shape === 'round'
-      ? `<circle cx="${size / 2}" cy="${size / 2}" r="${inner / 2}" fill="${PRIMARY}"/>`
-      : `<rect x="${inset}" y="${inset}" width="${inner}" height="${inner}" rx="${inner * 0.24}" fill="${PRIMARY}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    ${bgShape}
-    <g transform="translate(${size * 0.2} ${size * 0.2}) scale(${(size * 0.6) / 64})">
-      <path d="M14 42 L25 31 L33 37 L49 19" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M40 19 H49 V28" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="25" cy="31" r="2.8" fill="#FFFFFF"/>
-      <circle cx="33" cy="37" r="2.8" fill="#FFFFFF"/>
-    </g>
-  </svg>`;
+/** Icône héritée carrée : logo complet avec coins arrondis transparents. */
+async function legacyIcon(size) {
+  return logoPng(size);
 }
 
-/** Avant-plan adaptatif : fond transparent, glyphe dans la zone sûre (centre ~61 %). */
-function foregroundSvg(size) {
-  const box = size * 0.52;
-  const offset = (size - box) / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    <g transform="translate(${offset} ${offset}) scale(${box / 64})">
-      <path d="M14 42 L25 31 L33 37 L49 19" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M40 19 H49 V28" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="25" cy="31" r="2.8" fill="#FFFFFF"/>
-      <circle cx="33" cy="37" r="2.8" fill="#FFFFFF"/>
-    </g>
-  </svg>`;
+/** Icône héritée ronde : fond noir et symbole blanc centré. */
+async function roundIcon(size) {
+  const background = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${BRAND_BLACK}"/></svg>`,
+  );
+  const mark = await markPng(Math.round(size * 0.58));
+  return sharp(background).composite([{ input: mark, gravity: 'center' }]).png({ compressionLevel: 9 }).toBuffer();
 }
 
-function splashSvg(width, height) {
-  const tile = Math.round(Math.min(width, height) * 0.26);
-  const x = Math.round((width - tile) / 2);
-  const y = Math.round((height - tile) / 2);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-    <rect width="${width}" height="${height}" fill="${SURFACE}"/>
-    <rect x="${x}" y="${y}" width="${tile}" height="${tile}" rx="${Math.round(tile * 0.3)}" fill="${PRIMARY}"/>
-    <g transform="translate(${x + tile * 0.2} ${y + tile * 0.2}) scale(${(tile * 0.6) / 64})">
-      <path d="M14 42 L25 31 L33 37 L49 19" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M40 19 H49 V28" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="25" cy="31" r="2.8" fill="#FFFFFF"/>
-      <circle cx="33" cy="37" r="2.8" fill="#FFFFFF"/>
-    </g>
-  </svg>`;
+/** Avant-plan adaptatif : symbole blanc seul dans la zone sûre, fond transparent. */
+async function foregroundIcon(size) {
+  const mark = await markPng(Math.round(size * 0.54));
+  return sharp({
+    create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([{ input: mark, gravity: 'center' }])
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
+
+/** Écran de démarrage : fond clair et logo centré. */
+async function splashImage(width, height) {
+  const tile = Math.round(Math.min(width, height) * 0.3);
+  const background = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${SPLASH_SURFACE}"/></svg>`,
+  );
+  const logo = await logoPng(tile);
+  return sharp(background).composite([{ input: logo, gravity: 'center' }]).png({ compressionLevel: 9 }).toBuffer();
 }
 
 const densities = [
@@ -82,31 +65,31 @@ const splashes = [
   ['drawable-port-xxxhdpi/splash.png', 1280, 1920],
 ];
 
-async function writePng(relativePath, svg) {
+async function writePng(relativePath, buffer) {
   const target = path.join(resDir, relativePath);
   await mkdir(path.dirname(target), { recursive: true });
-  await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toFile(target);
+  await writeFile(target, buffer);
 }
 
 for (const [density, factor] of densities) {
   const legacy = Math.round(48 * factor);
   const foreground = Math.round(108 * factor);
-  await writePng(`mipmap-${density}/ic_launcher.png`, legacyIconSvg(legacy, 'square'));
-  await writePng(`mipmap-${density}/ic_launcher_round.png`, legacyIconSvg(legacy, 'round'));
-  await writePng(`mipmap-${density}/ic_launcher_foreground.png`, foregroundSvg(foreground));
+  await writePng(`mipmap-${density}/ic_launcher.png`, await legacyIcon(legacy));
+  await writePng(`mipmap-${density}/ic_launcher_round.png`, await roundIcon(legacy));
+  await writePng(`mipmap-${density}/ic_launcher_foreground.png`, await foregroundIcon(foreground));
 }
 
 for (const [relativePath, width, height] of splashes) {
-  await writePng(relativePath, splashSvg(width, height));
+  await writePng(relativePath, await splashImage(width, height));
 }
 
 await writeFile(
   path.join(resDir, 'values', 'ic_launcher_background.xml'),
   `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">${PRIMARY}</color>
+    <color name="ic_launcher_background">${BRAND_BLACK}</color>
 </resources>
 `,
 );
 
-console.log('✓ Icônes de lancement et écrans de démarrage Android générés (Material You clair).');
+console.log('✓ Icônes de lancement et écrans de démarrage Android générés depuis le nouveau logo.');

@@ -1,0 +1,166 @@
+# Journal des modifications
+
+Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
+
+## 2.0.1 — 24 décembre 2026
+
+✅ **Ajouté**
+- Nouveau logo TradeLab sur le site, l'application, les icônes et l'écran de démarrage.
+- Captures d'écran, vidéo de présentation et README illustré (émojis, palette, descriptions courtes).
+- Journal des modifications et modèle de notes pour chaque release.
+
+🔧 **Modifié**
+- Favicon, icône Apple, icônes maskables, icônes Android et page hors ligne au nouveau logo.
+- Version 2.0.1 (versionCode 22).
+
+🗑️ **Retiré**
+- Ancien logo violet et ancien écran de démarrage « TL ».
+
+## 2.0.0 — 24 décembre 2026
+
+✅ **Ajouté**
+- Thème clair Material You Android sur toute l'interface.
+- Transitions animées entre les pages.
+- Police Roboto embarquée, nouvel écran hors ligne, exercices numériques Material 3.
+
+🔧 **Modifié**
+- Toutes les pages : Accueil, Marchés, Academy, leçons, TradeCoach, Réglages, Onboarding.
+- Icônes et écran de démarrage Android en clair.
+
+🗑️ **Retiré**
+- Thème sombre et sélecteur de thème, mascotte Nova, emojis, confettis, dégradés et icônes « IA ».
+
+## 1.9.5 — 24 décembre 2026
+
+🔧 **Modifié**
+- Animation de la mascotte arrêtée immédiatement en mode « Réduites » ou « Système ».
+- Inclut les animations complètes de la 1.9.4.
+
+## 1.9.4 — 24 décembre 2026
+
+🔧 **Modifié**
+- Animations complètes (mascotte, compteurs, onboarding) pilotées par le réglage de l'application, même si Windows coupe les animations.
+
+## 1.9.3 — 24 décembre 2026
+
+🔧 **Modifié**
+- Les profils « Système » passent une fois en « Complètes » ; le choix reste modifiable ensuite.
+
+## 1.9.2 — 24 décembre 2026
+
+🔧 **Modifié**
+- Démarrage tolérant aux anciennes données incomplètes, nettoyage des copies de sécurité héritées, animations complètes par défaut.
+
+## 1.9.1 — 24 décembre 2026
+
+✅ **Ajouté**
+- Barre inférieure flottante et rail latéral flottant.
+
+🔧 **Modifié**
+- Migration IndexedDB renforcée, import JSON assaini, accent violet Material You par défaut.
+
+🗑️ **Retiré**
+- Champs hérités du simulateur, favoris inconnus et entrées invalides.
+
+## 1.9.0 — 23 décembre 2026
+
+✅ **Ajouté**
+- Trois onglets : Accueil, Marchés, Academy (avec TradeCoach).
+- Cotations réelles uniquement, aucun cours inventé.
+- 150 leçons et glossaire conservés, contenus reformulés.
+
+🔧 **Modifié**
+- Données locales simplifiées (IndexedDB v3), import JSON tolérant aux anciennes sauvegardes.
+
+🗑️ **Retiré**
+- Simulation : portefeuille virtuel, positions, transactions, journal, relevés et mode démonstration.
+
+## 1.8.2 — 23 décembre 2026
+
+🔧 **Modifié**
+- Barre du haut descendue sous la barre d'état Android (marges système et encoche).
+
+## 1.8.1 — 23 décembre 2026
+
+🔧 **Modifié**
+- Export CSV du journal possible même sans opération.
+
+## 1.8.0 — 23 décembre 2026
+
+✅ **Ajouté**
+- Mise à jour Android téléchargée et installée depuis l'application.
+- Autorisation unique « Installer des applications inconnues » et suivi dans le bandeau et les Réglages.
+
+## 1.7.1 — 23 décembre 2026
+
+🔧 **Modifié**
+- Brouillons des Réglages conservés, onglet actif reflété dans l'URL, vérification GitHub rétablie sur le web.
+
+🗑️ **Retiré**
+- Code mort.
+
+## 1.7.0 — 23 décembre 2026
+
+🔧 **Modifié**
+- Journal simplifié, export CSV fiable, barre du haut statique, navigation plate et Réglages en onglets.
+
+🗑️ **Retiré**
+- Bouton « Nouvelle opération ».
+
+## 1.6.1 — 23 décembre 2026
+
+🔧 **Modifié**
+- Plus de saut de la barre de navigation lors de la pression.
+
+## 1.6.0 — 23 décembre 2026
+
+✅ **Ajouté**
+- Détection des nouvelles versions GitHub et mise à jour sans quitter l'application.
+
+## 1.5.1 — 23 décembre 2026
+
+🔧 **Modifié**
+- Barre supérieure statique, barre inférieure fixe, texte plus lisible, saut de la barre corrigé.
+
+🗑️ **Retiré**
+- Dégradés.
+
+## 1.5.0 — 23 décembre 2026
+
+✅ **Ajouté**
+- Partage entrant Android vers TradeCoach.
+- Feuilles glissables vers le bas.
+- Bandeau hors ligne global.
+
+## 1.4.0 — 23 décembre 2026
+
+✅ **Ajouté**
+- Tirer pour actualiser et balayage horizontal entre onglets.
+- Badge de notifications non lues, bouton « Partager TradeLab », protection du stockage local.
+
+## 1.3.0 — 23 décembre 2026
+
+✅ **Ajouté**
+- Bandeau d'installation PWA (invite native, guide iOS) et mises à jour à la demande.
+- Bouton Retour Android, retours haptiques, section Application dans les Réglages.
+- Mode installé : zones sûres, écran de démarrage et page hors ligne.
+
+## 1.2.0 — 23 décembre 2026
+
+✅ **Ajouté**
+- Site tradelab et proxy de marché Yahoo Finance.
+- 150 leçons en 30 unités et glossaire de 164 termes.
+- Série d'apprentissage et animations d'onglets et de sections.
+
+🔧 **Modifié**
+- Mascotte Nova à la place du personnage vert, CTA et halo de l'Academy en violet/bleu Material.
+
+## 1.1.0 — 23 décembre 2026
+
+✅ **Ajouté**
+- Interface Material You : navigation flottante, rail latéral, surfaces tonales, thème violet.
+- Cotations réelles Yahoo Finance via proxy (Twelve Data en option).
+- Academy façon Duolingo : unités colorées, chemin en zigzag, lecteur immersif, quiz notés sur 75 %.
+
+🔧 **Modifié**
+- Correctifs sur les cotations différées et la validation des leçons.
