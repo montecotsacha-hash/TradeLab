@@ -24,6 +24,7 @@ import {
 import type { QuoteStatusKind } from '../types';
 import { useUI } from '../state/UIContext';
 import { shouldDismissSheet } from '../services/gestures';
+import { useAppReducedMotion } from '../services/motion';
 import { initialsFromName } from '../utils/text';
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -503,6 +504,7 @@ export function AnimatedNumber({
   const [flash, setFlash] = useState<{ id: number; dir: 'up' | 'down' } | null>(null);
   const previousRef = useRef(value);
   const frameRef = useRef<number | null>(null);
+  const reducedMotion = useAppReducedMotion();
 
   useEffect(() => {
     const from = previousRef.current;
@@ -516,10 +518,8 @@ export function AnimatedNumber({
       setDisplay(to);
       return;
     }
-    const reduced =
-      document.documentElement.dataset.motion === 'reduced' ||
-      (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (reduced || duration <= 0 || from === to || !Number.isFinite(from)) {
+    // Seule la préférence de TradeLab compte : « Complètes » anime même si l'appareil réduit les mouvements.
+    if (reducedMotion || duration <= 0 || from === to || !Number.isFinite(from)) {
       setDisplay(to);
       return;
     }
@@ -535,7 +535,7 @@ export function AnimatedNumber({
     return () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
-  }, [value, duration]);
+  }, [value, duration, reducedMotion]);
 
   return (
     <span className={cx('num', 'animated-number', className)} aria-label={Number.isFinite(value) ? format(value) : undefined}>

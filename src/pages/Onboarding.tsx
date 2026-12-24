@@ -24,6 +24,7 @@ import { ASSET_CATEGORIES, CURRENCY_LABELS, SUPPORTED_CURRENCIES } from '../data
 import { DISCLAIMER_TEXT } from '../state/defaults';
 import { TOTAL_LESSONS } from '../data/course';
 import { useApp } from '../state/AppContext';
+import { useAppReducedMotion } from '../services/motion';
 import { navigate } from '../router';
 import { BrandMark } from '../components/Brand';
 import { Button, SelectField, TextField, cx } from '../components/ui';
@@ -102,6 +103,7 @@ export function OnboardingPage() {
   const [level, setLevel] = useState<TradingLevel>('beginner');
   const [goals, setGoals] = useState<LearningGoalId[]>([]);
   const [celebrating, setCelebrating] = useState(false);
+  const reducedMotion = useAppReducedMotion();
 
   const canContinue = useMemo(() => {
     if (step === 1) return markets.length > 0;
@@ -127,8 +129,6 @@ export function OnboardingPage() {
   // Animation de bienvenue puis finalisation de l'onboarding.
   useEffect(() => {
     if (!celebrating) return;
-    const reduced =
-      document.documentElement.dataset.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setTimeout(
       () => {
         actions.completeOnboarding({
@@ -140,11 +140,11 @@ export function OnboardingPage() {
         });
         navigate('/home', { replace: true });
       },
-      reduced ? 350 : 1900,
+      reducedMotion ? 350 : 1900,
     );
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [celebrating]);
+  }, [celebrating, reducedMotion]);
 
   const toggleMarket = (category: AssetCategory) => {
     setMarkets((previous) => (previous.includes(category) ? previous.filter((item) => item !== category) : [...previous, category]));

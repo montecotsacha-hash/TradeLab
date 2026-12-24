@@ -1,11 +1,12 @@
 import { useId } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useAppReducedMotion } from '../services/motion';
 
 /**
  * Mascotte de TradeLab Academy : « Nova », un petit robot bleu à visière et
  * antenne, avec un écran de cotations sur la poitrine. Ce personnage original
- * remplace l'ancien hibou vert. Les animations sont coupées si l'utilisateur
- * demande des animations réduites.
+ * remplace l'ancien hibou vert. Les animations suivent le réglage d'animations
+ * de TradeLab (« Réduites » ou « Système » avec appareil réduit les coupent).
  */
 export function Mascot({
   size = 128,
@@ -17,7 +18,8 @@ export function Mascot({
   className?: string;
 }) {
   const uid = useId().replace(/:/g, '');
-  const reduced = useReducedMotion();
+  // Suit le réglage de TradeLab (data-motion), pas directement la préférence système.
+  const reduced = useAppReducedMotion();
   const cheer = mood === 'cheer';
   const sad = mood === 'sad';
   const think = mood === 'think';

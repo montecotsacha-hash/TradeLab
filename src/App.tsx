@@ -26,6 +26,7 @@ import { usePullToRefresh, useTabSwipe } from './hooks/useNativeGestures';
 import { haptic, setHapticsEnabled } from './services/native';
 import { stepTab } from './services/gestures';
 import { syncAppBadge } from './services/device';
+import { AppMotionContext } from './services/motion';
 import { PwaManager } from './components/PwaManager';
 import { AppUpdateManager } from './components/AppUpdateManager';
 import { PullRefreshIndicator } from './components/PullRefreshIndicator';
@@ -90,9 +91,12 @@ function AppTheme({ children }: { children: ReactNode }) {
   const { reduced } = useResolvedTheme();
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
-      <div className="app-root" data-reduced={reduced ? 'true' : 'false'}>
-        {children}
-      </div>
+      {/* Le réglage d'animations de TradeLab est la seule source de vérité pour les composants. */}
+      <AppMotionContext.Provider value={reduced}>
+        <div className="app-root" data-reduced={reduced ? 'true' : 'false'}>
+          {children}
+        </div>
+      </AppMotionContext.Provider>
     </MotionConfig>
   );
 }

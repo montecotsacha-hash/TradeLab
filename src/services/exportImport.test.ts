@@ -136,6 +136,17 @@ describe('Migration des anciennes données IndexedDB et sauvegardes JSON', () =>
     expect(migrated?.settings.motionMigrated).toBe(true);
     if (!migrated) return;
 
+    // Même migration pour une ancienne sauvegarde JSON importée (« Système » sans marqueur).
+    const legacyFile = JSON.parse(JSON.stringify(buildBackupFile(createDefaultData('2026-12-23T10:00:00.000Z'))));
+    legacyFile.data.settings.motion = 'system';
+    delete legacyFile.data.settings.motionMigrated;
+    const imported = validateBackupFile(legacyFile);
+    expect(imported.ok).toBe(true);
+    if (imported.ok) {
+      expect(imported.backup.data.settings.motion).toBe('full');
+      expect(imported.backup.data.settings.motionMigrated).toBe(true);
+    }
+
     // Choix explicite de « Système » après migration : conservé au rechargement et dans les sauvegardes.
     const chosen: typeof migrated = { ...migrated, settings: { ...migrated.settings, motion: 'system' } };
     const reloaded = sanitizeStoredData(JSON.parse(JSON.stringify(chosen)), '2026-12-24T10:05:00.000Z');

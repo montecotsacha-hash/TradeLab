@@ -609,7 +609,7 @@ export function SettingsPage({ section }: { section: string | null }) {
                   { value: 'full', label: 'Complètes' },
                 ]}
               />
-              <p className="field__hint">Les animations sont complètes par défaut, notamment pour la barre de navigation. Les profils existants réglés sur « Système » ont été passés une fois en « Complètes » ; ce choix reste modifiable. « Système » respecte la préférence de réduction des animations de votre appareil ; « Réduites » remplace les mouvements par des transitions discrètes.</p>
+              <p className="field__hint">Les animations sont complètes par défaut, notamment pour la barre de navigation. Les profils existants réglés sur « Système » ont été passés une fois en « Complètes », mais ce choix reste modifiable. « Système » respecte la préférence de réduction des animations de votre appareil ; « Réduites » remplace les mouvements par des transitions discrètes.</p>
             </div>
           </Card>
 
