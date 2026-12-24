@@ -109,6 +109,17 @@ export interface LoadedLocalState {
   sync: SyncMeta;
 }
 
+/** Réécrit les copies de sécurité héritées sans les champs du simulateur ni les anciennes captures. */
+async function cleanLegacySyncBackups(db: IDBPDatabase<TradeLabDB>): Promise<void> {
+  const records = await db.getAll('syncBackups');
+  for (const record of records) {
+    const clean = sanitizeStoredData(record.data);
+    if (!clean) continue;
+    if (JSON.stringify(clean) === JSON.stringify(record.data)) continue;
+    await db.put('syncBackups', { ...record, data: clean });
+  }
+}
+
 /** Charge toutes les entités locales. Retourne data=null si aucune donnée n'existe encore. */
 export async function loadLocalState(): Promise<LoadedLocalState> {
   const db = await getDb();
@@ -141,6 +152,9 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
   ]);
   await tx.done;
 
+  // Nettoie en arrière-plan les copies de sécurité écrites par les anciennes versions.
+  void cleanLegacySyncBackups(db).catch(() => undefined);
+
   const sync: SyncMeta = syncRecord ?? createDefaultSyncMeta();
 
   if (!settingsRecord) {
@@ -150,7 +164,10 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
   const nowIso = new Date().toISOString();
   const lessonProgress: Record<string, LessonProgress> = {};
   for (const record of lessonRecords) {
-    lessonProgress[record.lessonId] = record;
+    // Une entrée héritée sans identifiant de leçon est ignorée sans faire échouer le démarrage.
+    if (record && typeof record.lessonId === 'string' && record.lessonId) {
+      lessonProgress[record.lessonId] = record;
+    }
   }
 
   const favorites = [...favoriteRecords]
@@ -165,7 +182,8 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
       lessonProgress,
       streak: streakRecord ?? null,
       favorites,
-      coachMessages: [...coachRecords].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      // Le tri et la validation sont faits par sanitizeStoredData (tolérant aux champs manquants).
+      coachMessages: coachRecords,
       contentUpdatedAt: metaRecord?.contentUpdatedAt ?? settingsRecord.updatedAt ?? nowIso,
     },
     nowIso,
@@ -210,7 +228,10 @@ export async function getLatestSyncBackup(): Promise<SyncBackupRecord | null> {
   const db = await getDb();
   const all = await db.getAll('syncBackups');
   if (all.length === 0) return null;
-  return all.sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0];
+  const latest = all.sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''))[0];
+  const clean = sanitizeStoredData(latest.data);
+  if (!clean) return null;
+  return { ...latest, data: clean };
 }
 
 export async function clearSyncBackups(): Promise<void> {

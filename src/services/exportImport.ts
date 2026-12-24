@@ -69,7 +69,7 @@ function normalizeSettings(raw: UnknownRecord, nowIso: string, fallbackCurrency:
     currency,
     theme: typeof raw.theme === 'string' && themes.includes(raw.theme) ? (raw.theme as UserSettings['theme']) : 'system',
     accentColor: normalizeAccentColor(raw.accentColor),
-    motion: typeof raw.motion === 'string' && motions.includes(raw.motion) ? (raw.motion as UserSettings['motion']) : 'system',
+    motion: typeof raw.motion === 'string' && motions.includes(raw.motion) ? (raw.motion as UserSettings['motion']) : defaults.motion,
     hapticsEnabled: typeof raw.hapticsEnabled === 'boolean' ? raw.hapticsEnabled : defaults.hapticsEnabled,
     level: typeof raw.level === 'string' && levels.includes(raw.level) ? (raw.level as UserSettings['level']) : 'beginner',
     interestedMarkets: [...new Set(interestedMarkets)],
@@ -92,7 +92,7 @@ function validateSettings(raw: unknown, nowIso: string): { ok: true; value: User
   return { ok: true, value: normalizeSettings(raw, nowIso, 'EUR') };
 }
 
-function validateLessonProgress(raw: unknown): Record<string, LessonProgress> {
+function validateLessonProgress(raw: unknown, nowIso: string): Record<string, LessonProgress> {
   const result: Record<string, LessonProgress> = {};
   if (!isRecord(raw)) return result;
   for (const [lessonId, value] of Object.entries(raw)) {
@@ -112,7 +112,7 @@ function validateLessonProgress(raw: unknown): Record<string, LessonProgress> {
       score: typeof score === 'number' ? score : null,
       attempts,
       completedAt: isDateString(value.completedAt) ? value.completedAt : null,
-      updatedAt: isDateString(value.updatedAt) ? value.updatedAt : new Date().toISOString(),
+      updatedAt: isDateString(value.updatedAt) ? value.updatedAt : nowIso,
     };
   }
   return result;
@@ -153,18 +153,12 @@ function validateCoachMessages(raw: unknown): CoachMessage[] {
   return messages;
 }
 
-/**
- * Assainit les données relues dans IndexedDB, y compris celles écrites par les anciennes versions.
- * Les magasins du simulateur ne sont plus lus ; les champs hérités sont ignorés.
- * Retourne null si aucune donnée exploitable n'existe (premier lancement).
- */
-export function sanitizeStoredData(raw: unknown, nowIso = new Date().toISOString()): AppData | null {
-  if (!isRecord(raw) || !isRecord(raw.settings)) return null;
-  const settings = normalizeSettings(raw.settings, nowIso, 'EUR');
+/** Assainit le contenu métier d'une sauvegarde ou d'un état local (hors paramètres, déjà validés). */
+function sanitizeAppData(raw: UnknownRecord, settings: UserSettings, nowIso: string): AppData {
   const favorites = Array.isArray(raw.favorites)
     ? [...new Set(raw.favorites.filter((item): item is string => typeof item === 'string' && Boolean(ASSET_MAP[item])))]
     : [];
-  const lessonProgress = validateLessonProgress(raw.lessonProgress);
+  const lessonProgress = validateLessonProgress(raw.lessonProgress, nowIso);
   return {
     settings,
     lessonProgress,
@@ -173,6 +167,16 @@ export function sanitizeStoredData(raw: unknown, nowIso = new Date().toISOString
     coachMessages: validateCoachMessages(raw.coachMessages),
     contentUpdatedAt: isDateString(raw.contentUpdatedAt) ? raw.contentUpdatedAt : settings.updatedAt,
   };
+}
+
+/**
+ * Assainit les données relues dans IndexedDB, y compris celles écrites par les anciennes versions.
+ * Les magasins du simulateur ne sont plus lus ; les champs hérités sont ignorés.
+ * Retourne null si aucune donnée exploitable n'existe (premier lancement).
+ */
+export function sanitizeStoredData(raw: unknown, nowIso = new Date().toISOString()): AppData | null {
+  if (!isRecord(raw) || !isRecord(raw.settings)) return null;
+  return sanitizeAppData(raw, normalizeSettings(raw.settings, nowIso, 'EUR'), nowIso);
 }
 
 export type BackupDataResult = { ok: true; data: AppData } | { ok: false; error: string };
@@ -187,23 +191,8 @@ export function validateBackupData(raw: unknown): BackupDataResult {
 
   const settingsResult = validateSettings(raw.settings, nowIso);
   if (!settingsResult.ok) return settingsResult;
-  const settings = settingsResult.value;
 
-  const favorites = Array.isArray(raw.favorites)
-    ? [...new Set(raw.favorites.filter((item): item is string => typeof item === 'string' && Boolean(ASSET_MAP[item])))]
-    : [];
-
-  const lessonProgress = validateLessonProgress(raw.lessonProgress);
-  const data: AppData = {
-    settings,
-    lessonProgress,
-    streak: validateStreak(raw.streak, lessonProgress),
-    favorites,
-    coachMessages: validateCoachMessages(raw.coachMessages),
-    contentUpdatedAt: isDateString(raw.contentUpdatedAt) ? raw.contentUpdatedAt : settings.updatedAt,
-  };
-
-  return { ok: true, data };
+  return { ok: true, data: sanitizeAppData(raw, settingsResult.value, nowIso) };
 }
 
 /** Valide un fichier de sauvegarde complet. */

@@ -609,7 +609,7 @@ export function SettingsPage({ section }: { section: string | null }) {
                   { value: 'full', label: 'Complètes' },
                 ]}
               />
-              <p className="field__hint">« Système » respecte la préférence de réduction des animations de votre appareil. Le mode « Réduites » remplace les mouvements par des transitions discrètes.</p>
+              <p className="field__hint">Les animations sont complètes par défaut, notamment pour la barre de navigation. « Système » respecte la préférence de réduction des animations de votre appareil ; « Réduites » remplace les mouvements par des transitions discrètes.</p>
             </div>
           </Card>
 

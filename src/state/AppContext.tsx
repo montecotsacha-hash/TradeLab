@@ -41,10 +41,9 @@ import {
   sendMagicLink,
   signOutSync,
 } from '../services/supabaseSync';
-import { validateBackupData } from '../services/exportImport';
+import { sanitizeStoredData, validateBackupData } from '../services/exportImport';
 import {
   createEmptyStreak,
-  deriveStreakFromProgress,
   getEffectiveStreak,
   localDateKey,
   normalizeStreak,
@@ -170,16 +169,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const loaded = await loadLocalState();
       const nowIso = new Date().toISOString();
-      let nextData = loaded.data ?? createDefaultData(nowIso);
-      // Migration douce : l'ancien accent par défaut (bleu-gris) devient le violet Material You.
-      if (nextData.settings.accentColor.toUpperCase() === '#586A82') {
-        nextData = { ...nextData, settings: { ...nextData.settings, accentColor: DEFAULT_ACCENT } };
-      }
-      // Migration douce : une sauvegarde sans série reconstruit la série depuis les leçons terminées.
-      nextData = {
-        ...nextData,
-        streak: nextData.streak ? normalizeStreak(nextData.streak) : deriveStreakFromProgress(nextData.lessonProgress),
-      };
+      // loadLocalState assainit déjà les données héritées (accent, série, champs du simulateur…).
+      const nextData = loaded.data ?? createDefaultData(nowIso);
       dataRef.current = nextData;
       setData(nextData);
       syncRef.current = loaded.sync;
@@ -626,11 +617,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!backup) {
         return { ok: false, message: 'Aucune copie locale de sécurité n’est disponible sur cet appareil.' };
       }
-      const validated = validateBackupData(backup.data);
-      if (!validated.ok) {
+      // Tolérant : les anciennes copies peuvent contenir des champs du simulateur ou une devise héritée.
+      const cleanData = sanitizeStoredData(backup.data);
+      if (!cleanData) {
         return { ok: false, message: 'La copie locale de sécurité est illisible.' };
       }
-      commitData({ ...validated.data, contentUpdatedAt: backup.localUpdatedAt });
+      commitData({ ...cleanData, contentUpdatedAt: backup.localUpdatedAt });
       commitSync({ ...syncRef.current, lastSyncError: null, conflictBackup: null });
       return { ok: true, message: 'Copie locale de sécurité restaurée. Synchronisez pour l’envoyer si nécessaire.' };
     } catch {

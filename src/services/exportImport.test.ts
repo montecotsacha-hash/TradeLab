@@ -7,6 +7,7 @@ describe('Sauvegarde — réglage des retours haptiques', () => {
   it('active les retours haptiques par défaut et les conserve dans une sauvegarde', () => {
     const data = createDefaultData('2026-12-23T10:00:00.000Z');
     expect(data.settings.hapticsEnabled).toBe(true);
+    expect(data.settings.motion).toBe('full');
 
     const file = buildBackupFile(data);
     const result = validateBackupFile(file);
@@ -80,10 +81,14 @@ describe('Migration des anciennes données IndexedDB et sauvegardes JSON', () =>
         'm1-l1': { id: 'm1-l1', lessonId: 'm1-l1', completed: true, progress: 100, score: 80, attempts: 1, completedAt: '2026-12-20T12:00:00.000Z', updatedAt: '2026-12-20T12:00:00.000Z', simulatedField: 'x' },
         'm1-l2': { id: 'm1-l2', lessonId: 'm1-l2', completed: true, progress: 100, score: 100, attempts: 1, completedAt: '2026-12-21T12:00:00.000Z', updatedAt: '2026-12-21T12:00:00.000Z' },
         bad: { id: 'bad', lessonId: 'bad', completed: 'oui' },
+        'm1-l3': { id: 'm1-l3', lessonId: 'm1-l3', completed: false, progress: 10 },
       },
       streak: null,
       favorites: ['btc', 'inconnu', 'btc', 'aapl'],
-      coachMessages: [{ id: 'c-1', role: 'assistant', content: 'Bonjour', createdAt: '2026-12-05T09:00:00.000Z', entryId: 'ancien', extra: 1 }],
+      coachMessages: [
+        { id: 'c-1', role: 'assistant', content: 'Bonjour', createdAt: '2026-12-05T09:00:00.000Z', entryId: 'ancien', extra: 1 },
+        { id: 'sans-date', role: 'assistant', content: 'Entrée héritée incomplète' },
+      ],
       contentUpdatedAt: '2026-12-21T11:00:00.000Z',
       portfolio: { id: 'current', cash: '9000.00' },
       transactions: [{ id: 'tx-1' }],
@@ -98,8 +103,9 @@ describe('Migration des anciennes données IndexedDB et sauvegardes JSON', () =>
     expect('portfolio' in data).toBe(false);
     expect('transactions' in data).toBe(false);
     expect(data.favorites).toEqual(['btc', 'aapl']);
-    expect(Object.keys(data.lessonProgress).sort()).toEqual(['m1-l1', 'm1-l2']);
+    expect(Object.keys(data.lessonProgress).sort()).toEqual(['m1-l1', 'm1-l2', 'm1-l3']);
     expect('simulatedField' in data.lessonProgress['m1-l1']).toBe(false);
+    expect(data.lessonProgress['m1-l3'].updatedAt).toBe('2026-12-24T10:00:00.000Z');
     expect(data.streak.current).toBe(2);
     expect(data.streak.longest).toBe(2);
     expect(data.streak.activeDates).toHaveLength(2);
@@ -113,6 +119,7 @@ describe('Migration des anciennes données IndexedDB et sauvegardes JSON', () =>
     const data = sanitizeStoredData({ settings: { currency: 'XXX', onboardingCompleted: true } }, '2026-12-24T10:00:00.000Z');
     expect(data?.settings.currency).toBe('EUR');
     expect(data?.settings.accentColor).toBe(DEFAULT_ACCENT);
+    expect(data?.settings.motion).toBe('full');
   });
 
   it('importe une sauvegarde JSON 1.8.2 en ignorant le simulateur et en migrant l’accent et la série', () => {
