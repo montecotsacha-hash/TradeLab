@@ -145,12 +145,12 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
     const exercise = lesson.exercise;
     if (exercise.type === 'numeric') {
       const parsed = parseDecimalInput(numericValue);
-      if (!parsed || !Number.isFinite(Number(parsed))) {
+      if (parsed === null) {
         setInputError('Saisissez un nombre valide (ex. : 150 ou 12,5).');
         return;
       }
       setInputError(null);
-      const diff = Math.abs(Number(parsed) - exercise.answer);
+      const diff = Math.abs(parsed - exercise.answer);
       const ok = diff <= exercise.tolerance;
       setAnswerState(ok ? 'correct' : 'wrong');
       haptic(ok ? 'success' : 'error');

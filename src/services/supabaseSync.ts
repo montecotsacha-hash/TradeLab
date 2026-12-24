@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = String(import.meta.env.VITE_SUPABASE_URL ?? '').trim();
 const SUPABASE_ANON_KEY = String(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
@@ -7,22 +7,33 @@ const SUPABASE_ANON_KEY = String(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').t
 export const isSupabaseConfigured =
   SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 20;
 
-let client: SupabaseClient | null = null;
+let clientPromise: Promise<SupabaseClient | null> | null = null;
 
-export function getSupabaseClient(): SupabaseClient | null {
-  if (!isSupabaseConfigured) return null;
-  if (!client) {
-    client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        flowType: 'pkce',
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        storageKey: 'tradelab-auth',
-      },
-    });
+/**
+ * Charge le SDK Supabase uniquement quand la synchronisation est configurée.
+ * Sans variables d'environnement, aucun code Supabase n'est téléchargé.
+ */
+export function getSupabaseClient(): Promise<SupabaseClient | null> {
+  if (!isSupabaseConfigured) return Promise.resolve(null);
+  if (!clientPromise) {
+    clientPromise = import('@supabase/supabase-js')
+      .then(({ createClient }) =>
+        createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: {
+            flowType: 'pkce',
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true,
+            storageKey: 'tradelab-auth',
+          },
+        }),
+      )
+      .catch((error) => {
+        clientPromise = null;
+        throw error;
+      });
   }
-  return client;
+  return clientPromise;
 }
 
 export interface SyncSessionInfo {
@@ -52,7 +63,7 @@ export function mapSupabaseError(error: unknown): string {
 }
 
 export async function getCurrentSession(): Promise<SyncSessionInfo | null> {
-  const supabase = getSupabaseClient();
+  const supabase = await getSupabaseClient();
   if (!supabase) return null;
   const { data, error } = await supabase.auth.getSession();
   if (error || !data.session?.user) return null;
@@ -60,20 +71,31 @@ export async function getCurrentSession(): Promise<SyncSessionInfo | null> {
 }
 
 export function onAuthChange(callback: (session: SyncSessionInfo | null) => void): () => void {
-  const supabase = getSupabaseClient();
-  if (!supabase) return () => undefined;
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) {
-      callback({ userId: session.user.id, email: session.user.email ?? null });
-    } else {
-      callback(null);
-    }
-  });
-  return () => data.subscription.unsubscribe();
+  let cancelled = false;
+  let unsubscribe: (() => void) | null = null;
+  if (isSupabaseConfigured) {
+    void getSupabaseClient()
+      .then((supabase) => {
+        if (cancelled || !supabase) return;
+        const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+          if (session?.user) {
+            callback({ userId: session.user.id, email: session.user.email ?? null });
+          } else {
+            callback(null);
+          }
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+      })
+      .catch(() => undefined);
+  }
+  return () => {
+    cancelled = true;
+    unsubscribe?.();
+  };
 }
 
 export async function sendMagicLink(email: string): Promise<{ ok: boolean; message: string }> {
-  const supabase = getSupabaseClient();
+  const supabase = await getSupabaseClient();
   if (!supabase) {
     return { ok: false, message: 'La synchronisation cloud n’est pas configurée dans cette version.' };
   }
@@ -98,7 +120,7 @@ export async function sendMagicLink(email: string): Promise<{ ok: boolean; messa
 }
 
 export async function signOutSync(): Promise<void> {
-  const supabase = getSupabaseClient();
+  const supabase = await getSupabaseClient();
   if (!supabase) return;
   try {
     await supabase.auth.signOut();
@@ -115,7 +137,7 @@ export interface RemoteBackupRow {
 export async function pullRemoteBackup(): Promise<
   { ok: true; row: RemoteBackupRow | null } | { ok: false; error: string }
 > {
-  const supabase = getSupabaseClient();
+  const supabase = await getSupabaseClient();
   if (!supabase) return { ok: false, error: 'Synchronisation non configurée.' };
   const session = await getCurrentSession();
   if (!session) return { ok: false, error: 'Connectez-vous pour synchroniser.' };
@@ -141,7 +163,7 @@ export async function pushRemoteBackup(
   backupData: unknown,
   updatedAt: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const supabase = getSupabaseClient();
+  const supabase = await getSupabaseClient();
   if (!supabase) return { ok: false, error: 'Synchronisation non configurée.' };
   const session = await getCurrentSession();
   if (!session) return { ok: false, error: 'Connectez-vous pour synchroniser.' };

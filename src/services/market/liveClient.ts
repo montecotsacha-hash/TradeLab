@@ -445,45 +445,55 @@ export async function fetchLiveQuotes(assetIds: string[]): Promise<LiveQuotesRes
   }
 
   let proxyBroken = false;
+  const batches: string[][] = [];
   for (let i = 0; i < uniqueIds.length; i += LIVE_BATCH_SIZE) {
-    const batch = uniqueIds.slice(i, i + LIVE_BATCH_SIZE);
-    try {
-      const { response, data } = await fetchJson(
-        `${API_BASE}/quotes?ids=${encodeURIComponent(batch.join(','))}`,
-        14000,
-      );
-      if (!isRecord(data)) {
-        proxyBroken = true;
-        break;
-      }
-      if (!response.ok) {
-        const message = parseProviderError(data, `Le serveur de cotations a répondu avec le code ${response.status}.`);
-        for (const id of batch) errors[id] = message;
-        continue;
-      }
-      const returnedQuotes = isRecord(data.quotes) ? data.quotes : {};
-      const returnedErrors = isRecord(data.errors) ? data.errors : {};
-      for (const id of batch) {
-        const quote = returnedQuotes[id];
-        if (isValidQuote(quote, id)) {
-          quotes[id] = quote;
-        } else {
-          const rawError = returnedErrors[id];
-          errors[id] =
-            isRecord(rawError) && typeof rawError.message === 'string'
-              ? rawError.message
-              : parseProviderError(rawError, 'Cotation indisponible chez le fournisseur.');
-        }
-      }
-      if (typeof data.fetchedAt === 'string') fetchedAt = data.fetchedAt;
-      if (typeof data.providerError === 'object' && data.providerError !== null) {
-        networkError = parseProviderError(data.providerError, 'Le fournisseur de cotations est indisponible.');
-      }
-    } catch {
-      proxyBroken = true;
-      break;
-    }
+    batches.push(uniqueIds.slice(i, i + LIVE_BATCH_SIZE));
   }
+  let cursor = 0;
+  // Les lots partent en parallèle (3 au maximum) : 34 actifs tiennent en 2 vagues au lieu de 5.
+  const worker = async () => {
+    while (!proxyBroken && cursor < batches.length) {
+      const batch = batches[cursor];
+      cursor += 1;
+      try {
+        const { response, data } = await fetchJson(
+          `${API_BASE}/quotes?ids=${encodeURIComponent(batch.join(','))}`,
+          14000,
+        );
+        if (!isRecord(data)) {
+          proxyBroken = true;
+          return;
+        }
+        if (!response.ok) {
+          const message = parseProviderError(data, `Le serveur de cotations a répondu avec le code ${response.status}.`);
+          for (const id of batch) errors[id] = message;
+          continue;
+        }
+        const returnedQuotes = isRecord(data.quotes) ? data.quotes : {};
+        const returnedErrors = isRecord(data.errors) ? data.errors : {};
+        for (const id of batch) {
+          const quote = returnedQuotes[id];
+          if (isValidQuote(quote, id)) {
+            quotes[id] = quote;
+          } else {
+            const rawError = returnedErrors[id];
+            errors[id] =
+              isRecord(rawError) && typeof rawError.message === 'string'
+                ? rawError.message
+                : parseProviderError(rawError, 'Cotation indisponible chez le fournisseur.');
+          }
+        }
+        if (typeof data.fetchedAt === 'string') fetchedAt = data.fetchedAt;
+        if (typeof data.providerError === 'object' && data.providerError !== null) {
+          networkError = parseProviderError(data.providerError, 'Le fournisseur de cotations est indisponible.');
+        }
+      } catch {
+        proxyBroken = true;
+        return;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, batches.length) }, () => worker()));
 
   if (proxyBroken) {
     const missing = uniqueIds.filter((id) => !quotes[id]);

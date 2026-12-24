@@ -73,6 +73,8 @@ const DATA_STORES: StoreName[] = [
 const LEGACY_SIMULATION_STORES = ['portfolio', 'positions', 'transactions', 'journal', 'snapshots'];
 
 let dbPromise: Promise<IDBPDatabase<TradeLabDB>> | null = null;
+// Dernier état confirmé écrit : permet des sauvegardes incrémentales (uniquement ce qui a changé).
+let savedSnapshot: AppData | null = null;
 
 function getDb(): Promise<IDBPDatabase<TradeLabDB>> {
   if (typeof indexedDB === 'undefined') {
@@ -158,6 +160,7 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
   const sync: SyncMeta = syncRecord ?? createDefaultSyncMeta();
 
   if (!settingsRecord) {
+    savedSnapshot = null;
     return { data: null, sync };
   }
 
@@ -189,17 +192,14 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
     nowIso,
   );
 
+  savedSnapshot = data;
   return { data, sync };
 }
 
-/** Remplace atomiquement le contenu des magasins de données par l'état fourni. */
-export async function saveAppData(data: AppData): Promise<void> {
-  const db = await getDb();
+async function writeFull(db: IDBPDatabase<TradeLabDB>, data: AppData): Promise<void> {
   const tx = db.transaction(DATA_STORES, 'readwrite');
   const nowIso = new Date().toISOString();
-
   await Promise.all(DATA_STORES.map((store) => tx.objectStore(store).clear()));
-
   const writes: Promise<unknown>[] = [
     tx.objectStore('settings').put(data.settings),
     tx.objectStore('meta').put({ id: 'app', contentUpdatedAt: data.contentUpdatedAt }),
@@ -212,6 +212,93 @@ export async function saveAppData(data: AppData): Promise<void> {
   ];
   await Promise.all(writes);
   await tx.done;
+}
+
+/**
+ * Sauvegarde uniquement les entités modifiées depuis le dernier enregistrement.
+ * Éviter de réécrire 150 leçons et tout l'historique du coach à chaque frappe garde
+ * l'interface fluide, même sur un téléphone lent.
+ */
+export async function saveAppData(data: AppData): Promise<void> {
+  const db = await getDb();
+  const previous = savedSnapshot;
+  if (!previous) {
+    await writeFull(db, data);
+    savedSnapshot = data;
+    return;
+  }
+  if (previous === data) return;
+
+  const nowIso = new Date().toISOString();
+  const stores: StoreName[] = [];
+
+  const settingsChanged = data.settings !== previous.settings;
+  const metaChanged = data.contentUpdatedAt !== previous.contentUpdatedAt;
+  const streakChanged = data.streak !== previous.streak;
+  const favoritesChanged = data.favorites !== previous.favorites;
+  const progressChanged = data.lessonProgress !== previous.lessonProgress;
+  const coachChanged = data.coachMessages !== previous.coachMessages;
+
+  if (settingsChanged) stores.push('settings');
+  if (metaChanged) stores.push('meta');
+  if (streakChanged) stores.push('streak');
+  if (favoritesChanged) stores.push('favorites');
+  if (progressChanged) stores.push('lessonProgress');
+  if (coachChanged) stores.push('coach');
+  if (stores.length === 0) {
+    savedSnapshot = data;
+    return;
+  }
+
+  const tx = db.transaction(stores, 'readwrite');
+  const writes: Promise<unknown>[] = [];
+
+  if (settingsChanged) writes.push(tx.objectStore('settings').put(data.settings));
+  if (metaChanged) writes.push(tx.objectStore('meta').put({ id: 'app', contentUpdatedAt: data.contentUpdatedAt }));
+  if (streakChanged) writes.push(tx.objectStore('streak').put({ id: 'streak', ...data.streak }));
+
+  if (favoritesChanged) {
+    const store = tx.objectStore('favorites');
+    writes.push(store.clear());
+    data.favorites.forEach((assetId, index) => {
+      writes.push(store.put({ id: assetId, addedAt: nowIso, order: index }));
+    });
+  }
+
+  if (progressChanged) {
+    const store = tx.objectStore('lessonProgress');
+    for (const id of Object.keys(previous.lessonProgress)) {
+      if (!data.lessonProgress[id]) writes.push(store.delete(id));
+    }
+    for (const [id, item] of Object.entries(data.lessonProgress)) {
+      if (previous.lessonProgress[id] !== item) writes.push(store.put(item));
+    }
+  }
+
+  if (coachChanged) {
+    const store = tx.objectStore('coach');
+    const before = previous.coachMessages;
+    const after = data.coachMessages;
+    let isPrefix = before.length <= after.length;
+    if (isPrefix) {
+      for (let i = 0; i < before.length; i += 1) {
+        if (before[i] !== after[i]) {
+          isPrefix = false;
+          break;
+        }
+      }
+    }
+    if (isPrefix) {
+      for (let i = before.length; i < after.length; i += 1) writes.push(store.put(after[i]));
+    } else {
+      writes.push(store.clear());
+      for (const item of after) writes.push(store.put(item));
+    }
+  }
+
+  await Promise.all(writes);
+  await tx.done;
+  savedSnapshot = data;
 }
 
 export async function saveSyncMeta(sync: SyncMeta): Promise<void> {
@@ -245,6 +332,7 @@ export async function clearAllLocalData(): Promise<void> {
   const tx = db.transaction(ALL_STORES, 'readwrite');
   await Promise.all(ALL_STORES.map((store) => tx.objectStore(store).clear()));
   await tx.done;
+  savedSnapshot = null;
 }
 
 /** Demande au navigateur de conserver les données locales (si l'API existe). */

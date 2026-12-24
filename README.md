@@ -97,7 +97,7 @@ npm run android:build  # APK debug (android/gradlew.bat assembleDebug)
 - **Android** : application Capacitor (`com.tradelab.app`), thème clair et barres système à icônes sombres, icône adaptative et écran de démarrage au nouveau logo.
 - **Confort natif** : bouton Retour Android, tirer pour actualiser, balayage entre onglets, feuilles glissables, retours haptiques réglables, partage natif.
 - **Mises à jour** : l'APK vérifie la dernière release GitHub et se télécharge dans l'application.
-- **Version actuelle** : `2.0.1` — `versionCode` 22. APK debug fourni dans les releases (installation manuelle, non signé pour le Play Store).
+- **Version actuelle** : `2.1.0` — `versionCode` 23. APK debug fourni dans les releases (installation manuelle, non signé pour le Play Store).
 
 ## 📈 Données de marché
 
@@ -110,7 +110,7 @@ npm run android:build  # APK debug (android/gradlew.bat assembleDebug)
 
 ## 🧱 Stack & structure
 
-- **Front** : React 19, TypeScript, Vite, Motion, Recharts, Lucide, decimal.js, idb, Supabase JS, vite-plugin-pwa, Capacitor.
+- **Front** : React 19, TypeScript, Vite, Motion (écrans secondaires), Lucide, idb, Supabase JS (chargé à la demande), vite-plugin-pwa, Capacitor. Graphiques en SVG natif et calculs en nombres natifs.
 - **Contenus** : `src/data/lessons/` (150 leçons), `src/data/glossary.ts`, `src/data/assets.ts`, `shared/assets.json`.
 - **Logique** : `src/domain/` (formatage, fraîcheur, série, académie), `src/services/` (IndexedDB, marché, coach, synchronisation, mise à jour), `src/state/`, `src/pages/`, `src/components/`.
 - **Styles** : `src/styles/material-you.css` (thème clair Material You), `src/assets/fonts/roboto.woff2`, `src/assets/logo.png`.

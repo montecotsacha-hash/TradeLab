@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { AppNotification } from '../types';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
-import { useMarketData } from '../services/market/MarketDataContext';
+import { useMarketStatus } from '../services/market/MarketDataContext';
 import { formatDateTime } from '../domain/format';
 
 export interface DerivedNotification extends AppNotification {
@@ -13,7 +13,7 @@ export interface DerivedNotification extends AppNotification {
 export function useDerivedNotifications(): { items: DerivedNotification[]; unreadCount: number } {
   const { data, sync, syncConfigured } = useApp();
   const { online } = useUI();
-  const { providerInfo, lastRefreshAt, fetchError, now } = useMarketData();
+  const { providerInfo, lastRefreshAt, fetchError } = useMarketStatus();
   const lastRead = data.settings.notificationsLastReadAt;
 
   return useMemo(() => {
@@ -63,7 +63,7 @@ export function useDerivedNotifications(): { items: DerivedNotification[]; unrea
         title: 'Données de marché momentanément indisponibles',
         message: fetchError,
         kind: 'alert',
-        createdAt: lastRefreshAt ?? new Date(now).toISOString(),
+        createdAt: lastRefreshAt ?? data.contentUpdatedAt,
         read: Boolean(lastRead && (lastRefreshAt ?? '') <= lastRead),
         icon: 'alert',
       });
@@ -83,7 +83,7 @@ export function useDerivedNotifications(): { items: DerivedNotification[]; unrea
     items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const unreadCount = items.filter((item) => !item.read && item.kind !== 'info').length;
     return { items, unreadCount };
-  }, [data.settings.notificationsLastReadAt, data.settings.createdAt, data.settings.updatedAt, data.contentUpdatedAt, sync, syncConfigured, providerInfo, lastRefreshAt, fetchError, online, now]);
+  }, [data.contentUpdatedAt, data.settings.notificationsLastReadAt, data.settings.createdAt, data.settings.updatedAt, sync, syncConfigured, providerInfo, lastRefreshAt, fetchError, online]);
 }
 
 export function formatNotificationTime(createdAt: string): string {

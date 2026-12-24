@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,7 +26,7 @@ import { Button, Callout, Card, ConfirmDialog, EmptyState, IconButton, Overlay, 
 
 // ── Rendu structuré des réponses (titres, listes, paragraphes) ──────────────
 
-function CoachContent({ content }: { content: string }) {
+const CoachContent = memo(function CoachContent({ content }: { content: string }) {
   const blocks: ReactNode[] = [];
   const lines = content.split('\n');
   let list: string[] = [];
@@ -70,7 +70,7 @@ function CoachContent({ content }: { content: string }) {
   }
   flushList();
   return <div className="coach-content">{blocks}</div>;
-}
+});
 
 // ── Dialogue glossaire ──────────────────────────────────────────────────────
 
@@ -137,7 +137,7 @@ function GlossaryBrowser({
 
 // ── Bulle de message ────────────────────────────────────────────────────────
 
-function MessageBubble({
+const MessageBubble = memo(function MessageBubble({
   message,
   isLastAssistant,
   onAsk,
@@ -210,7 +210,7 @@ function MessageBubble({
       </div>
     </div>
   );
-}
+});
 
 // ── Page TradeCoach ─────────────────────────────────────────────────────────
 
@@ -264,7 +264,7 @@ export function CoachPage({ lessonId, draft = null }: { lessonId: string | null;
     return () => window.clearTimeout(timer);
   }, [draft, lessonId, showToast]);
 
-  const sendQuestion = (raw: string) => {
+  const sendQuestion = useCallback((raw: string) => {
     const question = raw.trim();
     if (!question) return;
     const answer = askCoach(question, {
@@ -283,7 +283,7 @@ export function CoachPage({ lessonId, draft = null }: { lessonId: string | null;
     setInput('');
     setSharedDraft(false);
     if (inputRef.current) inputRef.current.style.height = 'auto';
-  };
+  }, [actions, data.settings.currency, level]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();

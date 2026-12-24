@@ -2,6 +2,22 @@
 
 Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
 
+## 2.1.0 — 24 décembre 2026
+
+✅ **Ajouté**
+- Graphiques interactifs en SVG natif (curseur, infobulle, périodes) sans bibliothèque externe.
+- Onglets conservés en mémoire : recherche et défilement retrouvés instantanément.
+- Cache immuable d'un an pour les fichiers versionnés.
+
+🔧 **Modifié**
+- Démarrage et navigation beaucoup plus rapides : écrans chargés à la demande, accueil affiché sans attendre les cotations.
+- Academy et TradeCoach plus fluides : moins de rendus inutiles, animations CSS, unités peintes à la demande.
+- Enregistrement local incrémental et requêtes de cotations en parallèle.
+- Version 2.1.0 (versionCode 23).
+
+🗑️ **Retiré**
+- Recharts, decimal.js et le moteur d'animation de la coque (remplacés par SVG, nombres natifs et CSS).
+
 ## 2.0.1 — 24 décembre 2026
 
 ✅ **Ajouté**

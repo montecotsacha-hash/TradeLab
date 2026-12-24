@@ -354,6 +354,17 @@ export default {
         return json({ error: 'internal_error', message: 'Erreur interne du proxy de marché.' }, 500);
       }
     }
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    // Les fichiers de /assets/ portent un empreinte de contenu : cache long et immuable.
+    if (url.pathname.startsWith('/assets/') && assetResponse.ok) {
+      const headers = new Headers(assetResponse.headers);
+      headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers,
+      });
+    }
+    return assetResponse;
   },
 };

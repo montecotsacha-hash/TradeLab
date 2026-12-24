@@ -1333,7 +1333,6 @@ button.chip:active {
   position: absolute;
   inset: 0;
   background: color-mix(in srgb, var(--md-scrim) 46%, transparent);
-  backdrop-filter: blur(3px);
 }
 
 .overlay__panel {

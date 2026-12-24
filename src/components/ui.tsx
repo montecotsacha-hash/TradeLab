@@ -10,7 +10,6 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -634,26 +633,18 @@ export function Overlay({
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const sheetDismissible = variant === 'sheet' && dismissible;
-  const dragY = useMotionValue(0);
   const dragRef = useRef({ active: false, pointerId: -1, startY: 0, offsetY: 0, velocityY: 0, lastTime: 0 });
   useOverlayBackButton(open, dismissible, onClose);
 
-  // Entrée d'une feuille : léger glissement depuis le bas (sauf animations réduites).
+  // Réinitialise la feuille à chaque ouverture (le glissement est appliqué directement en style inline).
   useEffect(() => {
-    if (!open) return;
-    if (variant !== 'sheet') {
-      dragY.set(0);
-      return;
-    }
     dragRef.current.active = false;
-    if (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced') {
-      dragY.set(0);
-      return;
+    const panel = panelRef.current;
+    if (panel) {
+      panel.style.transform = '';
+      panel.style.transition = '';
     }
-    dragY.set(42);
-    const controls = animate(dragY, 0, { duration: 0.3, ease: [0.2, 0, 0, 1] });
-    return () => controls.stop();
-  }, [open, variant, dragY]);
+  }, [open]);
 
   // Glissement vers le bas d'une feuille (poignée ou en-tête) pour la fermer.
   const beginSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
@@ -661,6 +652,8 @@ export function Overlay({
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('button, a, input, textarea, select, [role="switch"], [data-no-sheet-drag]')) return;
     dragRef.current = { active: true, pointerId: event.pointerId, startY: event.clientY, offsetY: 0, velocityY: 0, lastTime: performance.now() };
+    const panel = panelRef.current;
+    if (panel) panel.style.transition = 'none';
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -677,15 +670,19 @@ export function Overlay({
     drag.velocityY = ((offset - drag.offsetY) / elapsed) * 1000;
     drag.offsetY = offset;
     drag.lastTime = now;
-    dragY.set(offset);
+    const panel = panelRef.current;
+    if (panel) panel.style.transform = `translate3d(0, ${offset}px, 0)`;
   };
 
   const snapSheetBack = () => {
-    if (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced') {
-      dragY.set(0);
-      return;
-    }
-    animate(dragY, 0, { type: 'spring', stiffness: 480, damping: 38 });
+    const panel = panelRef.current;
+    if (!panel) return;
+    const reduced = typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
+    panel.style.transition = reduced ? 'none' : 'transform 240ms cubic-bezier(0.2, 0, 0, 1)';
+    panel.style.transform = '';
+    window.setTimeout(() => {
+      if (panelRef.current === panel) panel.style.transition = '';
+    }, 260);
   };
 
   const endSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
@@ -732,28 +729,16 @@ export function Overlay({
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          className="overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+    open ? (
+      <div className="overlay">
+        <div className="overlay__scrim" onClick={() => dismissible && onClose()} aria-hidden />
+        <div
+          ref={panelRef}
+          className={cx('overlay__panel', `overlay__panel--${variant}`, `overlay__panel--${size}`)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
         >
-          <div className="overlay__scrim" onClick={() => dismissible && onClose()} aria-hidden />
-          <motion.div
-            ref={panelRef}
-            className={cx('overlay__panel', `overlay__panel--${variant}`, `overlay__panel--${size}`)}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
-            style={variant === 'sheet' ? { y: dragY } : undefined}
-          >
             <div
               className="overlay__grab"
               aria-hidden
@@ -786,12 +771,11 @@ export function Overlay({
               </div>
               {dismissible ? <IconButton label="Fermer" icon={X} onClick={onClose} /> : null}
             </header>
-            <div className="overlay__content">{children}</div>
-            {footer ? <footer className="overlay__footer">{footer}</footer> : null}
-          </motion.div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>,
+          <div className="overlay__content">{children}</div>
+          {footer ? <footer className="overlay__footer">{footer}</footer> : null}
+        </div>
+      </div>
+    ) : null,
     document.body,
   );
 }
@@ -845,28 +829,22 @@ export function SnackbarHost() {
   const { toasts, dismissToast } = useUI();
   return createPortal(
     <div className="snackbar-host" aria-live="polite" aria-atomic="false">
-      <AnimatePresence initial={false}>
-        {toasts.map((toast) => {
-          const Icon = toast.tone === 'success' ? CheckCircle2 : toast.tone === 'error' ? XCircle : Info;
-          return (
-            <motion.div
-              key={toast.id}
-              className={cx('snackbar', `snackbar--${toast.tone}`, toast.leaving && 'is-leaving')}
-              initial={{ opacity: 0, y: 24, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.97 }}
-              transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-              role={toast.tone === 'error' ? 'alert' : 'status'}
-            >
-              <Icon size={18} className="snackbar__icon" aria-hidden />
-              <span className="snackbar__text">{toast.message}</span>
-              <button type="button" className="snackbar__close" aria-label="Fermer la notification" onClick={() => dismissToast(toast.id)}>
-                <X size={16} aria-hidden />
-              </button>
-            </motion.div>
-          );
-        })}
-      </AnimatePresence>
+      {toasts.map((toast) => {
+        const Icon = toast.tone === 'success' ? CheckCircle2 : toast.tone === 'error' ? XCircle : Info;
+        return (
+          <div
+            key={toast.id}
+            className={cx('snackbar', `snackbar--${toast.tone}`, toast.leaving && 'is-leaving')}
+            role={toast.tone === 'error' ? 'alert' : 'status'}
+          >
+            <Icon size={18} className="snackbar__icon" aria-hidden />
+            <span className="snackbar__text">{toast.message}</span>
+            <button type="button" className="snackbar__close" aria-label="Fermer la notification" onClick={() => dismissToast(toast.id)}>
+              <X size={16} aria-hidden />
+            </button>
+          </div>
+        );
+      })}
     </div>,
     document.body,
   );

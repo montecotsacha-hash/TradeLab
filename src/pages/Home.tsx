@@ -17,7 +17,7 @@ import {
 import { ASSETS, ASSET_MAP, categoryLabel } from '../data/assets';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
-import { useMarketData } from '../services/market/MarketDataContext';
+import { useMarketActions, useMarketData, useMarketQuotes, useMarketStatus } from '../services/market/MarketDataContext';
 import { getQuoteStatus } from '../domain/quotes';
 import { getNextLesson, getOverallProgress, countEarnedBadges } from '../domain/academy';
 import { getStreakSummary } from '../domain/streak';
@@ -47,7 +47,9 @@ function HomeSkeleton() {
 
 function QuickAddFavorites({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data, actions } = useApp();
-  const { quotes, now, ensureQuotes } = useMarketData();
+  const { quotes, loadingIds, now } = useMarketQuotes();
+  const { ready } = useMarketStatus();
+  const { ensureQuotes } = useMarketActions();
   const { showToast } = useUI();
   const suggestions = useMemo(() => {
     const byInterest = ASSETS.filter((asset) => data.settings.interestedMarkets.includes(asset.category));
@@ -93,6 +95,8 @@ function QuickAddFavorites({ open, onClose }: { open: boolean; onClose: () => vo
                         <span className={change >= 0 ? 'tone-positive' : 'tone-negative'}> {formatPercent(change, { signed: true })}</span>
                       ) : null}
                     </span>
+                  ) : loadingIds[asset.id] || !ready ? (
+                    <Skeleton width={76} height={18} />
                   ) : (
                     <span className="muted">Indisponible</span>
                   )}
@@ -112,15 +116,12 @@ function QuickAddFavorites({ open, onClose }: { open: boolean; onClose: () => vo
 
 export function HomePage() {
   const { data, actions, sync, syncConfigured, storageWarning, hydrated } = useApp();
-  const { ready, quotes, now, providerInfo, lastRefreshAt, fetchError, ensureQuotes, refreshQuotes, refreshing, quoteErrors } = useMarketData();
+  const { ready, providerKind, quotes, now, providerInfo, lastRefreshAt, fetchError, refreshQuotes, refreshing, quoteErrors, loadingIds } = useMarketData();
   const { online, showToast } = useUI();
   const [favoriteOpen, setFavoriteOpen] = useState(false);
   const [refreshingHome, setRefreshingHome] = useState(false);
 
   const favorites = data.favorites;
-  useEffect(() => {
-    if (ready && favorites.length > 0) void ensureQuotes(favorites);
-  }, [ready, favorites, ensureQuotes]);
 
   const overall = useMemo(() => getOverallProgress(data.lessonProgress), [data.lessonProgress]);
   const nextLesson = useMemo(() => getNextLesson(data.lessonProgress), [data.lessonProgress]);
@@ -135,7 +136,7 @@ export function HomePage() {
   };
   const hasFirstSteps = favorites.length === 0 && overall.completed === 0;
 
-  if (!hydrated || !ready) {
+  if (!hydrated) {
     return <HomeSkeleton />;
   }
 
@@ -165,6 +166,8 @@ export function HomePage() {
         <div className="home-greeting__side">
           {providerInfo.kind === 'live' ? (
             <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />
+          ) : providerKind === 'resolving' ? (
+            <span className="meta-pill muted">Initialisation…</span>
           ) : (
             <DataBadge kind="unavailable" label="Cotations indisponibles" title={providerInfo.detail} />
           )}
@@ -204,7 +207,7 @@ export function HomePage() {
           {fetchError}
         </Callout>
       ) : null}
-      {providerInfo.kind === 'unavailable' ? (
+      {ready && providerInfo.kind === 'unavailable' ? (
         <Callout tone="warning"
           title="Cotations momentanément indisponibles"
           action={<Button variant="tonal" size="sm" icon={RefreshCw} onClick={() => void handleRefresh()}>Réessayer</Button>}
@@ -370,6 +373,7 @@ export function HomePage() {
               const status = getQuoteStatus(quote, now);
               const change = quote?.changePercent;
               const usable = status.usable && quote;
+              const loadingQuote = Boolean(loadingIds[assetId]) || !ready;
               const positive = (change ?? 0) >= 0;
               return (
                 <li key={assetId}>
@@ -392,6 +396,11 @@ export function HomePage() {
                             <span className={cx('num small', change === null || change === undefined ? 'muted' : positive ? 'tone-positive' : 'tone-negative')}>
                               {change === null || change === undefined ? status.label : formatPercent(change, { signed: true })}
                             </span>
+                          </>
+                        ) : loadingQuote ? (
+                          <>
+                            <Skeleton width={84} height={18} />
+                            <Skeleton width={58} height={12} />
                           </>
                         ) : (
                           <>
@@ -417,9 +426,11 @@ export function HomePage() {
           </ul>
         )}
         <p className="watchlist-foot">
-          {providerInfo.kind === 'live'
-            ? `Cotations fournies par ${providerInfo.source} ; le délai dépend du fournisseur.${lastRefreshAt ? ` Dernière actualisation : ${formatTime(lastRefreshAt)}.` : ''}`
-            : 'Aucune cotation disponible pour le moment. Vérifiez votre connexion puis actualisez les cours.'}
+          {!ready
+            ? 'Chargement des cotations…'
+            : providerInfo.kind === 'live'
+              ? `Cotations fournies par ${providerInfo.source} ; le délai dépend du fournisseur.${lastRefreshAt ? ` Dernière actualisation : ${formatTime(lastRefreshAt)}.` : ''}`
+              : 'Aucune cotation disponible pour le moment. Vérifiez votre connexion puis actualisez les cours.'}
         </p>
       </Card>
 

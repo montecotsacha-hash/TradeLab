@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo, type CSSProperties } from 'react';
 import { motion } from 'motion/react';
 import {
   Activity,
@@ -17,8 +17,8 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import type { BadgeDefinition, Lesson } from '../types';
-import { COURSE_BADGES, COURSE_MODULES, LESSONS, getModuleLessons } from '../data/course';
+import type { BadgeDefinition } from '../types';
+import { COURSE_BADGES, COURSE_MODULES, LESSONS_META, getModuleLessonsMeta, type LessonMeta } from '../data/courseMeta';
 import { useApp } from '../state/AppContext';
 import {
   computeBadges,
@@ -57,14 +57,14 @@ function buildPath(points: { x: number; y: number }[]): string {
   return d;
 }
 
-function LessonNode({
+const LessonNode = memo(function LessonNode({
   lesson,
   index,
   state,
   score,
   nextLessonId,
 }: {
-  lesson: Lesson;
+  lesson: LessonMeta;
   index: number;
   state: 'done' | 'current' | 'progress' | 'todo';
   score: number | null | undefined;
@@ -77,29 +77,18 @@ function LessonNode({
 
   return (
     <div className="duo-node-slot" style={{ left: `${x}%`, top: `${PATH_TOP + y - 39}px` }}>
-      <motion.button
+      <button
         type="button"
-        className={cx('duo-node', `duo-node--${state}`)}
+        className={cx('duo-node', 'duo-node--enter', `duo-node--${state}`)}
+        style={{ animationDelay: `${Math.min(index * 0.05, 0.25)}s` }}
         onClick={() => navigate(lessonRoute(lesson.id))}
         aria-label={`${lesson.title}${isDone ? ' — terminée' : isCurrent ? ' — à faire' : ''}`}
         aria-current={nextLessonId === lesson.id ? 'step' : undefined}
-        initial={{ opacity: 0, y: 18, scale: 0.82 }}
-        whileInView={{ opacity: 1, y: 0, scale: 1 }}
-        viewport={{ once: true, amount: 0.25 }}
-        whileHover={{ y: -2 }}
-        whileTap={{ scale: 0.96 }}
-        transition={{ type: 'spring', stiffness: 340, damping: 21, delay: Math.min(index * 0.05, 0.25) }}
       >
         {isCurrent ? (
-          <motion.span
-            className="duo-node__cta"
-            initial={{ opacity: 0, y: 6, scale: 0.9 }}
-            animate={{ opacity: 1, y: [0, -3, 0], scale: 1 }}
-            transition={{ y: { duration: 1.6, repeat: Infinity, ease: 'easeInOut' }, opacity: { duration: 0.3 }, scale: { duration: 0.3 } }}
-            aria-hidden
-          >
+          <span className="duo-node__cta" aria-hidden>
             {state === 'current' ? 'Commencer' : 'Reprendre'}
-          </motion.span>
+          </span>
         ) : null}
         <span className="duo-node__circle" aria-hidden>
           {isCurrent ? <span className="duo-node__halo" /> : null}
@@ -119,10 +108,10 @@ function LessonNode({
         ) : (
           <span className="duo-node__score duo-node__score--muted">{lesson.durationMinutes} min</span>
         )}
-      </motion.button>
+      </button>
     </div>
   );
-}
+});
 
 export function AcademyPage() {
   const { data } = useApp();
@@ -137,7 +126,7 @@ export function AcademyPage() {
 
   const startLesson = () => {
     if (nextLesson) navigate(lessonRoute(nextLesson.id));
-    else navigate(lessonRoute(LESSONS[0].id));
+    else navigate(lessonRoute(LESSONS_META[0].id));
   };
 
   return (
@@ -261,7 +250,7 @@ export function AcademyPage() {
       {/* Parcours en zigzag */}
       <section className="duo-units" aria-label="Parcours de leçons">
         {COURSE_MODULES.map((module, moduleIndex) => {
-          const lessons = getModuleLessons(module.id);
+          const lessons = getModuleLessonsMeta(module.id);
           const moduleProgress = getModuleProgress(module.id, progress);
           const done = moduleProgress.completed === moduleProgress.total && moduleProgress.total > 0;
           const height = PATH_TOP + lessons.length * ROW_HEIGHT + 28;
@@ -285,7 +274,10 @@ export function AcademyPage() {
                 </div>
               </header>
 
-              <div className="duo-unit__body">
+              <div
+                className="duo-unit__body"
+                style={{ contentVisibility: 'auto', containIntrinsicSize: `auto ${height + 14}px` } as CSSProperties}
+              >
                 <div className="duo-path" style={{ height }}>
                   <svg
                     className="duo-path__svg"

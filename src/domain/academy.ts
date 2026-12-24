@@ -1,18 +1,25 @@
-import type { BadgeDefinition, Lesson, LessonProgress } from '../types';
-import { COURSE_BADGES, COURSE_MODULES, LESSON_MAP, LESSONS, TOTAL_LESSONS, getModuleLessons } from '../data/course';
+import type { BadgeDefinition, LessonProgress } from '../types';
+import {
+  COURSE_BADGES,
+  COURSE_MODULES,
+  LESSONS_META,
+  TOTAL_LESSONS,
+  getModuleLessonsMeta,
+  type LessonMeta,
+} from '../data/courseMeta';
 
 export function completedLessonIds(progress: Record<string, LessonProgress>): string[] {
-  return LESSONS.filter((lesson) => progress[lesson.id]?.completed).map((lesson) => lesson.id);
+  return LESSONS_META.filter((lesson) => progress[lesson.id]?.completed).map((lesson) => lesson.id);
 }
 
-export function getNextLesson(progress: Record<string, LessonProgress>): Lesson | null {
-  return LESSONS.find((lesson) => !progress[lesson.id]?.completed) ?? null;
+export function getNextLesson(progress: Record<string, LessonProgress>): LessonMeta | null {
+  return LESSONS_META.find((lesson) => !progress[lesson.id]?.completed) ?? null;
 }
 
-export function getNextLessonAfter(lessonId: string): Lesson | null {
-  const index = LESSONS.findIndex((lesson) => lesson.id === lessonId);
-  if (index === -1 || index === LESSONS.length - 1) return null;
-  return LESSONS[index + 1];
+export function getNextLessonAfter(lessonId: string): LessonMeta | null {
+  const index = LESSONS_META.findIndex((lesson) => lesson.id === lessonId);
+  if (index === -1 || index === LESSONS_META.length - 1) return null;
+  return LESSONS_META[index + 1];
 }
 
 export interface ModuleProgress {
@@ -23,7 +30,7 @@ export interface ModuleProgress {
 }
 
 export function getModuleProgress(moduleId: string, progress: Record<string, LessonProgress>): ModuleProgress {
-  const lessons = getModuleLessons(moduleId);
+  const lessons = getModuleLessonsMeta(moduleId);
   const completed = lessons.filter((lesson) => progress[lesson.id]?.completed).length;
   return {
     moduleId,
@@ -103,6 +110,6 @@ export function computeLearningStreak(progress: Record<string, LessonProgress>, 
   return streak;
 }
 
-export function findLesson(lessonId: string): Lesson | undefined {
-  return LESSON_MAP[lessonId];
+export function findLesson(lessonId: string): LessonMeta | undefined {
+  return LESSONS_META.find((lesson) => lesson.id === lessonId);
 }

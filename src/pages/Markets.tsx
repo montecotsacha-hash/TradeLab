@@ -35,7 +35,7 @@ function toneFor(assetId: string): string {
 
 export function MarketsPage() {
   const { data, actions } = useApp();
-  const { ready, quotes, quoteErrors, now, refreshQuotes, ensureQuotes, loadingIds, providerInfo } = useMarketData();
+  const { ready, providerKind, quotes, quoteErrors, now, refreshQuotes, ensureQuotes, loadingIds, providerInfo } = useMarketData();
   const { showToast, online } = useUI();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
@@ -107,30 +107,6 @@ export function MarketsPage() {
 
   const activeCategory = category === 'all' ? null : CATEGORY_MAP[category];
 
-  if (!ready) {
-    return (
-      <div className="page markets-page" aria-label="Chargement des marchés">
-        <div className="page-heading">
-          <div className="stack stack--xs">
-            <Skeleton width={160} height={30} />
-            <Skeleton width={300} height={16} />
-          </div>
-        </div>
-        <Skeleton height={52} radius={26} />
-        <div className="chip-row">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} width={96} height={36} radius={18} />
-          ))}
-        </div>
-        <div className="market-grid">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} height={112} radius={26} />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="page markets-page">
       <header className="page-heading">
@@ -142,6 +118,8 @@ export function MarketsPage() {
         <div className="page-heading__actions">
           {providerInfo.kind === 'live' ? (
             <DataBadge kind="delayed" label={providerInfo.label} title={providerInfo.detail} />
+          ) : providerKind === 'resolving' ? (
+            <span className="meta-pill muted">Initialisation…</span>
           ) : (
             <DataBadge kind="unavailable" label="Cotations indisponibles" title={providerInfo.detail} />
           )}
@@ -254,7 +232,7 @@ export function MarketsPage() {
             const usable = status.usable && quote;
             const change = quote?.changePercent;
             const positive = (change ?? 0) >= 0;
-            const loading = Boolean(loadingIds[asset.id]);
+            const loading = Boolean(loadingIds[asset.id]) || !ready;
             return (
               <li key={asset.id}>
                 <article className={cx('market-card', !usable && 'market-card--unavailable')}>

@@ -1,15 +1,25 @@
-import { Decimal, D } from './decimal';
-
 const LOCALE = 'fr-FR';
 
-function toDecimal(value: string | number | Decimal): Decimal {
-  if (value instanceof Decimal) return value;
-  if (typeof value === 'number') return new Decimal(Number.isFinite(value) ? value : 0);
+type Numeric = string | number;
+
+function toNumber(value: Numeric): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const normalized = value.replace(/\u00a0|\u202f|\s/g, '').replace(',', '.');
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatCurrencyNumber(value: number, currency: string, decimals: number): string {
   try {
-    const parsed = new Decimal(value);
-    return parsed.isFinite() ? parsed : new Decimal(0);
+    return new Intl.NumberFormat(LOCALE, {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'narrowSymbol',
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }).format(value);
   } catch {
-    return new Decimal(0);
+    return `${value.toFixed(decimals)} ${currency}`;
   }
 }
 
@@ -26,39 +36,25 @@ export function currencySymbol(currency: string): string {
   }
 }
 
-export function formatMoney(
-  value: string | number | Decimal,
-  currency: string,
-  options: { decimals?: number } = {},
-): string {
-  const amount = toDecimal(value);
+export function formatMoney(value: Numeric, currency: string, options: { decimals?: number } = {}): string {
+  const amount = toNumber(value);
   const decimals = options.decimals ?? 2;
-  try {
-    return new Intl.NumberFormat(LOCALE, {
-      style: 'currency',
-      currency,
-      currencyDisplay: 'narrowSymbol',
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    }).format(Number(amount.toFixed(Math.max(decimals, 2))));
-  } catch {
-    return `${amount.toFixed(decimals)} ${currency}`;
-  }
+  return formatCurrencyNumber(amount, currency, decimals);
 }
 
-export function formatPrice(value: string | number | Decimal, currency: string, precision: number): string {
+export function formatPrice(value: Numeric, currency: string, precision: number): string {
   return formatMoney(value, currency, { decimals: precision });
 }
 
 export function formatSignedMoney(
-  value: string | number | Decimal,
+  value: Numeric,
   currency: string,
   options: { decimals?: number; zeroSign?: boolean } = {},
 ): string {
-  const amount = toDecimal(value);
-  const abs = formatMoney(amount.abs(), currency, { decimals: options.decimals });
-  if (amount.isZero()) return options.zeroSign ? `+${abs}` : abs;
-  return `${amount.isNegative() ? '−' : '+'}${abs}`;
+  const amount = toNumber(value);
+  const abs = formatMoney(Math.abs(amount), currency, { decimals: options.decimals });
+  if (amount === 0) return options.zeroSign ? `+${abs}` : abs;
+  return `${amount < 0 ? '−' : '+'}${abs}`;
 }
 
 export function formatPercent(
@@ -78,36 +74,35 @@ export function formatPercent(
   return `${value < 0 ? '−' : ''}${formatted} %`;
 }
 
-export function formatFxRate(value: string | number | Decimal): string {
-  const rate = toDecimal(value);
-  const abs = Number(rate.abs());
+export function formatFxRate(value: Numeric): string {
+  const rate = toNumber(value);
+  const abs = Math.abs(rate);
   const decimals = abs >= 100 ? 2 : abs >= 1 ? 4 : 6;
   try {
     return new Intl.NumberFormat(LOCALE, {
       minimumFractionDigits: 2,
       maximumFractionDigits: decimals,
-    }).format(Number(rate.toFixed(decimals)));
+    }).format(rate);
   } catch {
     return rate.toFixed(decimals);
   }
 }
 
-export function formatQuantity(value: string | number | Decimal, maxDecimals = 8): string {
-  const quantity = toDecimal(value);
-  const decimals = Math.min(maxDecimals, Math.max(0, quantity.decimalPlaces() ?? 0));
+export function formatQuantity(value: Numeric, maxDecimals = 8): string {
+  const quantity = toNumber(value);
   return new Intl.NumberFormat(LOCALE, {
     minimumFractionDigits: 0,
-    maximumFractionDigits: decimals,
-  }).format(Number(quantity.toFixed(decimals)));
+    maximumFractionDigits: maxDecimals,
+  }).format(quantity);
 }
 
-export function formatCompactMoney(value: string | number | Decimal, currency: string): string {
-  const amount = toDecimal(value);
+export function formatCompactMoney(value: Numeric, currency: string): string {
+  const amount = toNumber(value);
   try {
     const compact = new Intl.NumberFormat(LOCALE, {
       notation: 'compact',
       maximumFractionDigits: 1,
-    }).format(Number(amount));
+    }).format(amount);
     return `${compact} ${currencySymbol(currency)}`;
   } catch {
     return `${amount.toFixed(0)} ${currency}`;
@@ -214,9 +209,9 @@ export function formatNumberFr(value: number, decimals = 2): string {
   }).format(value);
 }
 
-export function pnlTone(value: string | number | Decimal): 'positive' | 'negative' | 'neutral' {
-  const amount = D(toDecimal(value));
-  if (amount.gt(0)) return 'positive';
-  if (amount.lt(0)) return 'negative';
+export function pnlTone(value: Numeric): 'positive' | 'negative' | 'neutral' {
+  const amount = toNumber(value);
+  if (amount > 0) return 'positive';
+  if (amount < 0) return 'negative';
   return 'neutral';
 }

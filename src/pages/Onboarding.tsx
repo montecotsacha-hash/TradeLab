@@ -21,7 +21,7 @@ import {
 import type { AssetCategory, LearningGoalId, TradingLevel } from '../types';
 import { ASSET_CATEGORIES, CURRENCY_LABELS, SUPPORTED_CURRENCIES } from '../data/assets';
 import { DISCLAIMER_TEXT } from '../state/defaults';
-import { TOTAL_LESSONS } from '../data/course';
+import { TOTAL_LESSONS } from '../data/courseMeta';
 import { useApp } from '../state/AppContext';
 import { useAppReducedMotion } from '../services/motion';
 import { navigate } from '../router';

@@ -1,5 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { MotionConfig, motion } from 'motion/react';
+import { Activity, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -17,7 +16,7 @@ import {
 } from 'lucide-react';
 import { AppProvider, useApp } from './state/AppContext';
 import { UIProvider, useUI } from './state/UIContext';
-import { MarketDataProvider, useMarketData } from './services/market/MarketDataContext';
+import { MarketDataProvider, useMarketActions, useMarketStatus } from './services/market/MarketDataContext';
 import { buildMaterialScheme, applySchemeToDocument } from './theme/scheme';
 import { assetRoute, lessonRoute, navigate, parseRoute, routeTitle, settingsRoute, tabOf, useRoute, type Route, type TabRouteName } from './router';
 import { useDerivedNotifications } from './hooks/useNotifications';
@@ -30,17 +29,31 @@ import { PwaManager } from './components/PwaManager';
 import { AppUpdateManager } from './components/AppUpdateManager';
 import { PullRefreshIndicator } from './components/PullRefreshIndicator';
 import { OfflineBar } from './components/OfflineBar';
-import { OnboardingPage } from './pages/Onboarding';
 import { HomePage } from './pages/Home';
-import { MarketsPage } from './pages/Markets';
-import { AssetDetailPage } from './pages/AssetDetail';
-import { AcademyPage } from './pages/Academy';
-import { LessonDetailPage } from './pages/LessonDetail';
-import { CoachPage } from './pages/Coach';
-import { SettingsPage } from './pages/Settings';
 import { NotificationsSheet } from './components/NotificationsSheet';
 import { BrandMark } from './components/Brand';
 import { Avatar, Button, EmptyState, IconButton, SnackbarHost, cx } from './components/ui';
+
+// ── Pages chargées à la demande (chaque page = un fichier séparé) ────────────
+// L'accueil est inclus dans le bundle principal pour un premier affichage immédiat ;
+// les autres écrans (Marchés, Academy, leçons, Coach, Réglages…) ne sont téléchargés
+// qu'à leur première ouverture.
+const MarketsPage = lazy(() => import('./pages/Markets').then((module) => ({ default: module.MarketsPage })));
+const AssetDetailPage = lazy(() => import('./pages/AssetDetail').then((module) => ({ default: module.AssetDetailPage })));
+const AcademyPage = lazy(() => import('./pages/Academy').then((module) => ({ default: module.AcademyPage })));
+const LessonDetailPage = lazy(() => import('./pages/LessonDetail').then((module) => ({ default: module.LessonDetailPage })));
+const CoachPage = lazy(() => import('./pages/Coach').then((module) => ({ default: module.CoachPage })));
+const SettingsPage = lazy(() => import('./pages/Settings').then((module) => ({ default: module.SettingsPage })));
+const OnboardingPage = lazy(() => import('./pages/Onboarding').then((module) => ({ default: module.OnboardingPage })));
+
+function PageLoader({ label = 'Chargement…' }: { label?: string }) {
+  return (
+    <div className="page page-loader" role="status" aria-live="polite">
+      <span className="page-loader__spinner" aria-hidden />
+      <span className="muted small">{label}</span>
+    </div>
+  );
+}
 
 // ── Thème Material You + préférence d'animations ─────────────────────────────
 
@@ -79,14 +92,12 @@ function useResolvedTheme() {
 function AppTheme({ children }: { children: ReactNode }) {
   const { reduced } = useResolvedTheme();
   return (
-    <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
-      {/* Le réglage d'animations de TradeLab est la seule source de vérité pour les composants. */}
-      <AppMotionContext.Provider value={reduced}>
-        <div className="app-root" data-reduced={reduced ? 'true' : 'false'}>
-          {children}
-        </div>
-      </AppMotionContext.Provider>
-    </MotionConfig>
+    /* Le réglage d'animations de TradeLab est la seule source de vérité pour les composants. */
+    <AppMotionContext.Provider value={reduced}>
+      <div className="app-root" data-reduced={reduced ? 'true' : 'false'}>
+        {children}
+      </div>
+    </AppMotionContext.Provider>
   );
 }
 
@@ -111,9 +122,9 @@ function BootScreen({ error, onRetry }: { error: string | null; onRetry: () => v
   return (
     <div className="boot-screen" role="status" aria-live="polite">
       <div className="boot-screen__card">
-        <motion.div initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 18 }}>
+        <div className="boot-screen__mark">
           <BrandMark size={72} />
-        </motion.div>
+        </div>
         <h1>TradeLab</h1>
         <p className="muted">Chargement de vos données locales…</p>
         <span className="boot-screen__loader" aria-hidden />
@@ -204,7 +215,8 @@ function NotFoundPage() {
 
 function AppShell() {
   const { data, hydrated } = useApp();
-  const { providerInfo, ready, refreshQuotes } = useMarketData();
+  const { providerInfo, ready } = useMarketStatus();
+  const { refreshQuotes } = useMarketActions();
   const { showToast } = useUI();
   const route = useRoute();
   const { unreadCount } = useDerivedNotifications();
@@ -304,7 +316,7 @@ function AppShell() {
             const Icon = item.icon;
             const active = highlightedTab === item.id;
             return (
-              <motion.button
+              <button
                 key={item.id}
                 type="button"
                 className={cx('nav-rail__item', active && 'is-active')}
@@ -313,55 +325,39 @@ function AppShell() {
                   haptic('tap');
                   navigate(`/${item.id}`);
                 }}
-                whileTap={{ scale: 0.94 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
               >
                 <span className="nav-rail__pill" aria-hidden>
-                  {active ? (
-                    <motion.span
-                      layoutId="nav-rail-indicator"
-                      className="nav-indicator"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
-                    />
-                  ) : null}
-                  <motion.span
-                    className="nav-rail__icon"
-                    animate={active ? { scale: 1.04, y: -1 } : { scale: 1, y: 0 }}
-                    transition={{ type: 'spring', stiffness: 430, damping: 24 }}
-                  >
+                  {active ? <span className="nav-indicator" /> : null}
+                  <span className="nav-rail__icon">
                     <Icon size={22} strokeWidth={active ? 2.4 : 2} />
-                  </motion.span>
+                  </span>
                 </span>
                 <span className="nav-rail__label">{item.label}</span>
-              </motion.button>
+              </button>
             );
           })}
         </nav>
         <div className="nav-rail__foot">
-          <motion.button
+          <button
             type="button"
             className={cx('nav-rail__item nav-rail__item--small', route.name === 'coach' && 'is-active')}
             onClick={() => navigate('/academy/coach')}
-            whileTap={{ scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
           >
             <span className="nav-rail__pill" aria-hidden>
               <span className="nav-rail__icon"><MessageCircle size={20} /></span>
             </span>
             <span className="nav-rail__label">Coach</span>
-          </motion.button>
-          <motion.button
+          </button>
+          <button
             type="button"
             className={cx('nav-rail__item nav-rail__item--small', route.name === 'settings' && 'is-active')}
             onClick={() => navigate('/settings')}
-            whileTap={{ scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
           >
             <span className="nav-rail__pill" aria-hidden>
               <span className="nav-rail__icon"><Settings size={20} /></span>
             </span>
             <span className="nav-rail__label">Réglages</span>
-          </motion.button>
+          </button>
         </div>
       </aside>
 
@@ -401,20 +397,28 @@ function AppShell() {
         <OfflineBar />
 
         <main id="main" className="app-main">
-          {/* Pages d'onglets conservées montées pour préserver leur état */}
-          {visitedTabs.map((tab) => (
-            <div key={tab} className={cx('tab-panel', activeTab === tab && 'is-active')} hidden={activeTab !== tab}>
-              {tab === 'home' ? <HomePage /> : null}
-              {tab === 'markets' ? <MarketsPage /> : null}
-              {tab === 'academy' ? <AcademyPage /> : null}
-            </div>
-          ))}
+          {/* Onglets conservés montés (état préservé) mais mis en veille par <Activity> :
+              un onglet caché ne se re-rend plus et ne lance plus ses effets. */}
+          {visitedTabs.map((tab) => {
+            const active = activeTab === tab;
+            return (
+              <Activity key={tab} mode={active ? 'visible' : 'hidden'}>
+                <div className={cx('tab-panel', active && 'is-active')}>
+                  <Suspense fallback={<PageLoader />}>
+                    {tab === 'home' ? <HomePage /> : null}
+                    {tab === 'markets' ? <MarketsPage /> : null}
+                    {tab === 'academy' ? <AcademyPage /> : null}
+                  </Suspense>
+                </div>
+              </Activity>
+            );
+          })}
           {isDetail ? (
             <div
               key={`detail-${route.name}-${'id' in route ? route.id : ''}-${'lessonId' in route ? route.lessonId ?? '' : ''}`}
               className="detail-panel"
             >
-              {detailContent}
+              <Suspense fallback={<PageLoader />}>{detailContent}</Suspense>
             </div>
           ) : null}
         </main>
@@ -429,7 +433,7 @@ function AppShell() {
           const Icon = item.icon;
           const active = highlightedTab === item.id;
           return (
-            <motion.button
+            <button
               key={item.id}
               type="button"
               className={cx('bottom-nav__item', active && 'is-active')}
@@ -439,27 +443,15 @@ function AppShell() {
                 haptic('tap');
                 navigate(`/${item.id}`);
               }}
-              whileTap={{ scale: 0.92 }}
-              transition={{ type: 'spring', stiffness: 520, damping: 30 }}
             >
               <span className="bottom-nav__pill" aria-hidden>
-                {active ? (
-                                      <motion.span
-                      layoutId="bottom-nav-indicator"
-                      className="bottom-nav__indicator"
-                      transition={{ type: 'spring', stiffness: 430, damping: 34, mass: 0.8 }}
-                    />
-                  ) : null}
-                <motion.span
-                  className="bottom-nav__icon"
-                  animate={active ? { scale: 1.04, y: -1 } : { scale: 1, y: 0 }}
-                  transition={{ type: 'spring', stiffness: 430, damping: 24 }}
-                >
+                {active ? <span className="bottom-nav__indicator" /> : null}
+                <span className="bottom-nav__icon">
                   <Icon size={21} strokeWidth={active ? 2.4 : 2} />
-                </motion.span>
+                </span>
               </span>
               <span className="bottom-nav__label">{item.label}</span>
-            </motion.button>
+            </button>
           );
         })}
       </nav>
@@ -476,7 +468,13 @@ function AppShell() {
 function AppRoot() {
   const { hydrated, bootError, retryHydrate, data } = useApp();
   if (!hydrated) return <BootScreen error={bootError} onRetry={retryHydrate} />;
-  if (!data.settings.onboardingCompleted) return <OnboardingPage />;
+  if (!data.settings.onboardingCompleted) {
+    return (
+      <Suspense fallback={<BootScreen error={null} onRetry={retryHydrate} />}>
+        <OnboardingPage />
+      </Suspense>
+    );
+  }
   return (
     <UIProvider>
       <MarketDataProvider>

@@ -21,7 +21,7 @@ import { useApp } from '../../state/AppContext';
 import { checkMarketHealth, fetchLiveHistory, fetchLiveQuotes } from './liveClient';
 
 const LIVE_REFRESH_MS = 60_000;
-const NOW_TICK_MS = 10_000;
+const NOW_TICK_MS = 30_000;
 const LIVE_ATTEMPT_COOLDOWN_MS = 8_000;
 const HISTORY_CACHE_MS = 5 * 60_000;
 
@@ -29,23 +29,34 @@ export type ProviderKind = 'resolving' | 'live' | 'unavailable';
 
 export type HistoryLoadResult = { ok: true; history: HistoryResult } | { ok: false; error: string };
 
-interface MarketDataContextValue {
-  ready: boolean;
-  refreshing: boolean;
-  providerKind: ProviderKind;
-  providerInfo: MarketProviderInfo;
-  quotes: Record<string, MarketQuote>;
-  quoteErrors: Record<string, string>;
-  loadingIds: Record<string, boolean>;
-  lastRefreshAt: string | null;
-  fetchError: string | null;
-  now: number;
+/** Actions stables : ne changent jamais, donc aucun composant ne se re-rend à cause d'elles. */
+interface MarketActionsValue {
   refreshQuotes: (assetIds?: string[]) => Promise<void>;
   ensureQuotes: (assetIds: string[]) => Promise<void>;
   getHistory: (assetId: string, range: ChartRange) => Promise<HistoryLoadResult>;
 }
 
-const MarketDataContext = createContext<MarketDataContextValue | null>(null);
+/** État de la source : change rarement (démarrage, actualisation, erreur réseau). */
+interface MarketStatusValue {
+  ready: boolean;
+  refreshing: boolean;
+  providerKind: ProviderKind;
+  providerInfo: MarketProviderInfo;
+  lastRefreshAt: string | null;
+  fetchError: string | null;
+}
+
+/** Données de marché : changent à chaque lot de cotations ou tick de fraîcheur. */
+interface MarketQuotesValue {
+  quotes: Record<string, MarketQuote>;
+  quoteErrors: Record<string, string>;
+  loadingIds: Record<string, boolean>;
+  now: number;
+}
+
+const MarketActionsContext = createContext<MarketActionsValue | null>(null);
+const MarketStatusContext = createContext<MarketStatusValue | null>(null);
+const MarketQuotesContext = createContext<MarketQuotesValue | null>(null);
 
 function buildEssentials(data: AppData): string[] {
   return [...new Set(data.favorites)].filter((id) => Boolean(getAsset(id)));
@@ -199,32 +210,16 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
     };
   }, [hydrated]);
 
-  // 2. Chargement initial des cotations.
+  // 2. Dès que la source est connue, l'interface est prête : les cotations arrivent en arrière-plan.
   useEffect(() => {
     if (!hydrated || providerKind === 'resolving') return;
-    let cancelled = false;
+    readyRef.current = true;
+    setReady(true);
+    if (providerKind !== 'live') return;
     const epoch = epochRef.current;
-
-    const load = async () => {
-      if (providerKind !== 'live') {
-        readyRef.current = true;
-        setReady(true);
-        return;
-      }
-      const essentials = buildEssentials(dataRef.current);
-      if (essentials.length > 0) {
-        await loadLiveIds(essentials, epoch);
-      }
-      if (cancelled || epoch !== epochRef.current) return;
-      readyRef.current = true;
-      setReady(true);
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [providerKind, hydrated, commitErrors, commitQuotes, loadLiveIds]);
+    const essentials = buildEssentials(dataRef.current);
+    if (essentials.length > 0) void loadLiveIds(essentials, epoch);
+  }, [providerKind, hydrated, loadLiveIds]);
 
   // 3. Rafraîchissement manuel / périodique.
   const refreshQuotes = useCallback(
@@ -301,6 +296,7 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
     const handleVisibility = () => {
       if (document.visibilityState !== 'visible') return;
       setNow(Date.now());
+      if (providerKindRef.current !== 'live') return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       void refreshQuotes();
     };
@@ -319,7 +315,9 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
 
   // 6. Horloge de fraîcheur : permet aux badges de passer en « périmé » sans nouvelle cotation.
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), NOW_TICK_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') setNow(Date.now());
+    }, NOW_TICK_MS);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -332,44 +330,52 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providerKind, ready, essentialsKey]);
 
-  const value = useMemo<MarketDataContextValue>(
-    () => ({
-      ready,
-      refreshing,
-      providerKind,
-      providerInfo,
-      quotes,
-      quoteErrors,
-      loadingIds,
-      lastRefreshAt,
-      fetchError,
-      now,
-      refreshQuotes,
-      ensureQuotes,
-      getHistory,
-    }),
-    [
-      ready,
-      refreshing,
-      providerKind,
-      providerInfo,
-      quotes,
-      quoteErrors,
-      loadingIds,
-      lastRefreshAt,
-      fetchError,
-      now,
-      refreshQuotes,
-      ensureQuotes,
-      getHistory,
-    ],
+  const actionsValue = useMemo<MarketActionsValue>(
+    () => ({ refreshQuotes, ensureQuotes, getHistory }),
+    [refreshQuotes, ensureQuotes, getHistory],
   );
 
-  return <MarketDataContext.Provider value={value}>{children}</MarketDataContext.Provider>;
+  const statusValue = useMemo<MarketStatusValue>(
+    () => ({ ready, refreshing, providerKind, providerInfo, lastRefreshAt, fetchError }),
+    [ready, refreshing, providerKind, providerInfo, lastRefreshAt, fetchError],
+  );
+
+  const quotesValue = useMemo<MarketQuotesValue>(
+    () => ({ quotes, quoteErrors, loadingIds, now }),
+    [quotes, quoteErrors, loadingIds, now],
+  );
+
+  return (
+    <MarketActionsContext.Provider value={actionsValue}>
+      <MarketStatusContext.Provider value={statusValue}>
+        <MarketQuotesContext.Provider value={quotesValue}>{children}</MarketQuotesContext.Provider>
+      </MarketStatusContext.Provider>
+    </MarketActionsContext.Provider>
+  );
 }
 
-export function useMarketData(): MarketDataContextValue {
-  const context = useContext(MarketDataContext);
-  if (!context) throw new Error('useMarketData doit être utilisé dans MarketDataProvider.');
+export function useMarketActions(): MarketActionsValue {
+  const context = useContext(MarketActionsContext);
+  if (!context) throw new Error('useMarketActions doit être utilisé dans MarketDataProvider.');
   return context;
+}
+
+export function useMarketStatus(): MarketStatusValue {
+  const context = useContext(MarketStatusContext);
+  if (!context) throw new Error('useMarketStatus doit être utilisé dans MarketDataProvider.');
+  return context;
+}
+
+export function useMarketQuotes(): MarketQuotesValue {
+  const context = useContext(MarketQuotesContext);
+  if (!context) throw new Error('useMarketQuotes doit être utilisé dans MarketDataProvider.');
+  return context;
+}
+
+/** Vue combinée pour les écrans qui affichent prix et fraîcheur (accueil, marchés, fiche actif). */
+export function useMarketData() {
+  const actions = useMarketActions();
+  const status = useMarketStatus();
+  const quotes = useMarketQuotes();
+  return useMemo(() => ({ ...actions, ...status, ...quotes }), [actions, status, quotes]);
 }

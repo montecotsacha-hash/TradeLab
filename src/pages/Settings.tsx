@@ -862,7 +862,7 @@ export function SettingsPage({ section }: { section: string | null }) {
             <details className="settings-credits">
               <summary>Technologies et licences</summary>
               <p className="muted small">
-                TradeLab utilise React, TypeScript, Vite, Motion, Recharts, Lucide, decimal.js, idb, Supabase JS, vite-plugin-pwa et Capacitor pour l’application Android. Les cours proviennent de sources de marché publiques ou configurées. TradeCoach s’appuie sur une base pédagogique locale ; aucune IA payante n’est requise.
+                TradeLab utilise React, TypeScript, Vite, Motion, Lucide, idb, Supabase JS (chargé uniquement si la synchronisation cloud est configurée), vite-plugin-pwa et Capacitor pour l’application Android. Les graphiques sont dessinés en SVG natif. Les cours proviennent de sources de marché publiques ou configurées. TradeCoach s’appuie sur une base pédagogique locale ; aucune IA payante n’est requise.
               </p>
             </details>
           </Card>

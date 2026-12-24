@@ -1,6 +1,6 @@
 {
   "name": "tradelab",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "description": "TradeLab — application pédagogique d’information sur les marchés (PWA installable et Android).",
   "type": "module",
@@ -27,13 +27,11 @@
   "dependencies": {
     "@capacitor/core": "^9.2.1",
     "@supabase/supabase-js": "^2.121.0",
-    "decimal.js": "^10.6.0",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "recharts": "^3.11.3"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.1",

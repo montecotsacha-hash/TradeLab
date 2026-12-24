@@ -111,8 +111,18 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       target: 'es2022',
-      chunkSizeWarningLimit: 1800,
+      chunkSizeWarningLimit: 1200,
       sourcemap: false,
+      rollupOptions: {
+        output: {
+          // Regroupe les icônes et le moteur d'animation dans des fichiers partagés :
+          // moins de petites requêtes en cascade lors de l'ouverture d'un écran.
+          manualChunks(id) {
+            if (id.includes('node_modules/lucide-react')) return 'icons';
+            return undefined;
+          },
+        },
+      },
     },
   };
 });
