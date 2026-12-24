@@ -311,7 +311,7 @@ function AppShell() {
             const Icon = item.icon;
             const active = highlightedTab === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
                 className={cx('nav-rail__item', active && 'is-active')}
@@ -320,38 +320,57 @@ function AppShell() {
                   haptic('tap');
                   navigate(`/${item.id}`);
                 }}
+                whileTap={{ scale: 0.94 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
               >
                 <span className="nav-rail__pill" aria-hidden>
-                  <span className="nav-rail__icon">
+                  {active ? (
+                    <motion.span
+                      layoutId="nav-rail-indicator"
+                      className="nav-indicator"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
+                    >
+                      <span key={highlightedTab ?? 'rail'} className="nav-shimmer" />
+                    </motion.span>
+                  ) : null}
+                  <motion.span
+                    className="nav-rail__icon"
+                    animate={active ? { scale: 1.12, rotate: [0, -10, 8, 0] } : { scale: 1, rotate: 0 }}
+                    transition={{ type: 'spring', stiffness: 430, damping: 16 }}
+                  >
                     <Icon size={22} strokeWidth={active ? 2.6 : 2} />
-                  </span>
+                  </motion.span>
                 </span>
                 <span className="nav-rail__label">{item.label}</span>
-              </button>
+              </motion.button>
             );
           })}
         </nav>
         <div className="nav-rail__foot">
-          <button
+          <motion.button
             type="button"
             className={cx('nav-rail__item nav-rail__item--small', route.name === 'coach' && 'is-active')}
             onClick={() => navigate('/academy/coach')}
+            whileTap={{ scale: 0.92 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
           >
             <span className="nav-rail__pill" aria-hidden>
               <span className="nav-rail__icon"><Sparkles size={20} /></span>
             </span>
             <span className="nav-rail__label">Coach</span>
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             className={cx('nav-rail__item nav-rail__item--small', route.name === 'settings' && 'is-active')}
             onClick={() => navigate('/settings')}
+            whileTap={{ scale: 0.92 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
           >
             <span className="nav-rail__pill" aria-hidden>
               <span className="nav-rail__icon"><Settings size={20} /></span>
             </span>
             <span className="nav-rail__label">Réglages</span>
-          </button>
+          </motion.button>
         </div>
       </aside>
 
@@ -415,7 +434,7 @@ function AppShell() {
         </main>
       </div>
 
-      {/* Navigation inférieure (mobile) */}
+      {/* Navigation inférieure flottante (mobile) */}
       <nav
         className="bottom-nav"
         aria-label="Navigation principale"
@@ -424,7 +443,7 @@ function AppShell() {
           const Icon = item.icon;
           const active = highlightedTab === item.id;
           return (
-            <button
+            <motion.button
               key={item.id}
               type="button"
               className={cx('bottom-nav__item', active && 'is-active')}
@@ -434,14 +453,29 @@ function AppShell() {
                 haptic('tap');
                 navigate(`/${item.id}`);
               }}
+              whileTap={{ scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 30 }}
             >
               <span className="bottom-nav__pill" aria-hidden>
-                <span className="bottom-nav__icon">
+                {active ? (
+                  <motion.span
+                    layoutId="bottom-nav-indicator"
+                    className="bottom-nav__indicator"
+                    transition={{ type: 'spring', stiffness: 430, damping: 34, mass: 0.8 }}
+                  >
+                    <span key={highlightedTab ?? 'nav'} className="nav-shimmer" />
+                  </motion.span>
+                ) : null}
+                <motion.span
+                  className="bottom-nav__icon"
+                  animate={active ? { scale: 1.12, rotate: [0, -10, 8, 0] } : { scale: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 430, damping: 15 }}
+                >
                   <Icon size={21} strokeWidth={active ? 2.6 : 2} />
-                </span>
+                </motion.span>
               </span>
               <span className="bottom-nav__label">{item.label}</span>
-            </button>
+            </motion.button>
           );
         })}
       </nav>

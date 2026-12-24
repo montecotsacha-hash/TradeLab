@@ -34,13 +34,18 @@ function error(message: string): { ok: false; error: string } {
   return { ok: false, error: message };
 }
 
-function validateSettings(raw: unknown, nowIso: string): { ok: true; value: UserSettings } | { ok: false; error: string } {
-  if (!isRecord(raw)) return error('Les paramètres sont absents ou invalides.');
+/** Ancien accent par défaut (bleu-gris) → violet Material You (migration douce). */
+export function normalizeAccentColor(value: unknown): string {
+  const parsed = parseHexColor(stringValue(value, DEFAULT_ACCENT)) ?? DEFAULT_ACCENT;
+  return parsed.toUpperCase() === '#586A82' ? DEFAULT_ACCENT : parsed;
+}
+
+/** Construit des paramètres propres : les champs hérités (simulateur, etc.) sont ignorés. */
+function normalizeSettings(raw: UnknownRecord, nowIso: string, fallbackCurrency: string): UserSettings {
   const defaults = createDefaultSettings(nowIso);
   const currency = typeof raw.currency === 'string' && (SUPPORTED_CURRENCIES as readonly string[]).includes(raw.currency)
     ? raw.currency
-    : null;
-  if (!currency) return error('La devise principale de la sauvegarde n’est pas prise en charge.');
+    : fallbackCurrency;
 
   const categories = ASSET_CATEGORIES.map((category) => category.id);
   const interestedMarkets = Array.isArray(raw.interestedMarkets)
@@ -63,7 +68,7 @@ function validateSettings(raw: unknown, nowIso: string): { ok: true; value: User
     name: stringValue(raw.name, '').slice(0, 60),
     currency,
     theme: typeof raw.theme === 'string' && themes.includes(raw.theme) ? (raw.theme as UserSettings['theme']) : 'system',
-    accentColor: parseHexColor(stringValue(raw.accentColor, DEFAULT_ACCENT)) ?? DEFAULT_ACCENT,
+    accentColor: normalizeAccentColor(raw.accentColor),
     motion: typeof raw.motion === 'string' && motions.includes(raw.motion) ? (raw.motion as UserSettings['motion']) : 'system',
     hapticsEnabled: typeof raw.hapticsEnabled === 'boolean' ? raw.hapticsEnabled : defaults.hapticsEnabled,
     level: typeof raw.level === 'string' && levels.includes(raw.level) ? (raw.level as UserSettings['level']) : 'beginner',
@@ -76,7 +81,15 @@ function validateSettings(raw: unknown, nowIso: string): { ok: true; value: User
     updatedAt: isDateString(raw.updatedAt) ? raw.updatedAt : nowIso,
   };
 
-  return { ok: true, value: settings };
+  return settings;
+}
+
+function validateSettings(raw: unknown, nowIso: string): { ok: true; value: UserSettings } | { ok: false; error: string } {
+  if (!isRecord(raw)) return error('Les paramètres sont absents ou invalides.');
+  if (typeof raw.currency !== 'string' || !(SUPPORTED_CURRENCIES as readonly string[]).includes(raw.currency)) {
+    return error('La devise principale de la sauvegarde n’est pas prise en charge.');
+  }
+  return { ok: true, value: normalizeSettings(raw, nowIso, 'EUR') };
 }
 
 function validateLessonProgress(raw: unknown): Record<string, LessonProgress> {
@@ -138,6 +151,28 @@ function validateCoachMessages(raw: unknown): CoachMessage[] {
   }
   messages.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return messages;
+}
+
+/**
+ * Assainit les données relues dans IndexedDB, y compris celles écrites par les anciennes versions.
+ * Les magasins du simulateur ne sont plus lus ; les champs hérités sont ignorés.
+ * Retourne null si aucune donnée exploitable n'existe (premier lancement).
+ */
+export function sanitizeStoredData(raw: unknown, nowIso = new Date().toISOString()): AppData | null {
+  if (!isRecord(raw) || !isRecord(raw.settings)) return null;
+  const settings = normalizeSettings(raw.settings, nowIso, 'EUR');
+  const favorites = Array.isArray(raw.favorites)
+    ? [...new Set(raw.favorites.filter((item): item is string => typeof item === 'string' && Boolean(ASSET_MAP[item])))]
+    : [];
+  const lessonProgress = validateLessonProgress(raw.lessonProgress);
+  return {
+    settings,
+    lessonProgress,
+    streak: validateStreak(raw.streak, lessonProgress),
+    favorites,
+    coachMessages: validateCoachMessages(raw.coachMessages),
+    contentUpdatedAt: isDateString(raw.contentUpdatedAt) ? raw.contentUpdatedAt : settings.updatedAt,
+  };
 }
 
 export type BackupDataResult = { ok: true; data: AppData } | { ok: false; error: string };

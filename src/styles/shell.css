@@ -309,13 +309,12 @@
   bottom: 0;
   z-index: 60;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
   height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
   padding: 6px 4px env(safe-area-inset-bottom, 0px);
   background: var(--md-surface-container);
   border-top: 1px solid var(--md-outline-variant);
-  transform: translateZ(0);
 }
 
 .bottom-nav__item {

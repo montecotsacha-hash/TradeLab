@@ -25,10 +25,6 @@ html[data-display-mode='standalone'] .app-body {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-html[data-display-mode='standalone'] .nav-rail {
-  padding-top: calc(14px + env(safe-area-inset-top, 0px));
-}
-
 html[data-display-mode='standalone'] .topbar,
 html[data-display-mode='standalone'] .bottom-nav,
 html[data-display-mode='standalone'] .nav-rail {
@@ -125,7 +121,7 @@ html[data-display-mode='standalone'] .nav-rail {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(var(--bottom-nav-h) + 14px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--bottom-nav-h) + 24px + env(safe-area-inset-bottom, 0px));
   z-index: 210;
   max-width: 520px;
   margin-inline: auto;

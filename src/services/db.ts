@@ -8,8 +8,8 @@ import type {
   SyncMeta,
   UserSettings,
 } from '../types';
-import { createDefaultSyncMeta, createDefaultSettings } from '../state/defaults';
-import { deriveStreakFromProgress, normalizeStreak } from '../domain/streak';
+import { createDefaultSyncMeta } from '../state/defaults';
+import { sanitizeStoredData } from './exportImport';
 
 const DB_NAME = 'tradelab';
 // v2 : ajout du magasin « streak » (série d'apprentissage).
@@ -148,29 +148,28 @@ export async function loadLocalState(): Promise<LoadedLocalState> {
   }
 
   const nowIso = new Date().toISOString();
-  const settings: UserSettings = {
-    ...createDefaultSettings(nowIso),
-    ...settingsRecord,
-  };
-
   const lessonProgress: Record<string, LessonProgress> = {};
   for (const record of lessonRecords) {
     lessonProgress[record.lessonId] = record;
   }
 
   const favorites = [...favoriteRecords]
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.addedAt.localeCompare(b.addedAt))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.addedAt ?? '').localeCompare(b.addedAt ?? ''))
     .map((record) => record.id);
 
-  const data: AppData = {
-    settings,
-    lessonProgress,
-    // Migration douce : les bases v1 n'ont pas de série, on la reconstruit depuis les leçons terminées.
-    streak: streakRecord ? normalizeStreak(streakRecord) : deriveStreakFromProgress(lessonProgress),
-    favorites,
-    coachMessages: [...coachRecords].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    contentUpdatedAt: metaRecord?.contentUpdatedAt ?? settings.updatedAt ?? nowIso,
-  };
+  // Assainit les données héritées (champs du simulateur, favoris inconnus, accent par défaut…).
+  // Les bases v1 n'ont pas de série : elle est reconstruite depuis les leçons terminées.
+  const data = sanitizeStoredData(
+    {
+      settings: settingsRecord,
+      lessonProgress,
+      streak: streakRecord ?? null,
+      favorites,
+      coachMessages: [...coachRecords].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      contentUpdatedAt: metaRecord?.contentUpdatedAt ?? settingsRecord.updatedAt ?? nowIso,
+    },
+    nowIso,
+  );
 
   return { data, sync };
 }

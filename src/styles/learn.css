@@ -1906,7 +1906,7 @@
 
 .coach-composer {
   position: sticky;
-  bottom: calc(var(--bottom-nav-h) + 10px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--bottom-nav-h) + 22px + env(safe-area-inset-bottom, 0px));
   z-index: 20;
   display: flex;
   align-items: flex-end;

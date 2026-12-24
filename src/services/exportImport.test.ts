@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultData } from '../state/defaults';
-import { buildBackupFile, validateBackupData, validateBackupFile } from './exportImport';
+import { DEFAULT_ACCENT } from '../theme/scheme';
+import { buildBackupFile, sanitizeStoredData, validateBackupData, validateBackupFile } from './exportImport';
 
 describe('Sauvegarde — réglage des retours haptiques', () => {
   it('active les retours haptiques par défaut et les conserve dans une sauvegarde', () => {
@@ -53,5 +54,103 @@ describe('Sauvegarde — réglage des retours haptiques', () => {
       expect('snapshots' in restored.data).toBe(false);
       expect('marketDataMode' in restored.data.settings).toBe(false);
     }
+  });
+});
+
+describe('Migration des anciennes données IndexedDB et sauvegardes JSON', () => {
+  it('assainit un état local hérité de la v1/v2 (sans série, sans haptique, avec champs du simulateur)', () => {
+    const legacy = {
+      settings: {
+        id: 'user',
+        name: 'Camille',
+        currency: 'EUR',
+        theme: 'light',
+        accentColor: '#586A82',
+        motion: 'system',
+        level: 'intermediate',
+        interestedMarkets: ['crypto', 'stocks', 'inconnu'],
+        learningGoals: ['discipline'],
+        onboardingCompleted: true,
+        disclaimerAcknowledgedAt: '2026-12-01T09:00:00.000Z',
+        marketDataMode: 'demo',
+        createdAt: '2026-12-01T09:00:00.000Z',
+        updatedAt: '2026-12-21T11:00:00.000Z',
+      },
+      lessonProgress: {
+        'm1-l1': { id: 'm1-l1', lessonId: 'm1-l1', completed: true, progress: 100, score: 80, attempts: 1, completedAt: '2026-12-20T12:00:00.000Z', updatedAt: '2026-12-20T12:00:00.000Z', simulatedField: 'x' },
+        'm1-l2': { id: 'm1-l2', lessonId: 'm1-l2', completed: true, progress: 100, score: 100, attempts: 1, completedAt: '2026-12-21T12:00:00.000Z', updatedAt: '2026-12-21T12:00:00.000Z' },
+        bad: { id: 'bad', lessonId: 'bad', completed: 'oui' },
+      },
+      streak: null,
+      favorites: ['btc', 'inconnu', 'btc', 'aapl'],
+      coachMessages: [{ id: 'c-1', role: 'assistant', content: 'Bonjour', createdAt: '2026-12-05T09:00:00.000Z', entryId: 'ancien', extra: 1 }],
+      contentUpdatedAt: '2026-12-21T11:00:00.000Z',
+      portfolio: { id: 'current', cash: '9000.00' },
+      transactions: [{ id: 'tx-1' }],
+    };
+    const data = sanitizeStoredData(legacy, '2026-12-24T10:00:00.000Z');
+    expect(data).not.toBeNull();
+    if (!data) return;
+    expect(data.settings.hapticsEnabled).toBe(true);
+    expect(data.settings.accentColor).toBe(DEFAULT_ACCENT);
+    expect(data.settings.interestedMarkets).toEqual(['crypto', 'stocks']);
+    expect('marketDataMode' in data.settings).toBe(false);
+    expect('portfolio' in data).toBe(false);
+    expect('transactions' in data).toBe(false);
+    expect(data.favorites).toEqual(['btc', 'aapl']);
+    expect(Object.keys(data.lessonProgress).sort()).toEqual(['m1-l1', 'm1-l2']);
+    expect('simulatedField' in data.lessonProgress['m1-l1']).toBe(false);
+    expect(data.streak.current).toBe(2);
+    expect(data.streak.longest).toBe(2);
+    expect(data.streak.activeDates).toHaveLength(2);
+    expect(data.coachMessages).toHaveLength(1);
+    expect('extra' in data.coachMessages[0]).toBe(false);
+  });
+
+  it('retourne null sans paramètres (premier lancement) et tolère une devise héritée invalide', () => {
+    expect(sanitizeStoredData(null)).toBeNull();
+    expect(sanitizeStoredData({ lessonProgress: {} })).toBeNull();
+    const data = sanitizeStoredData({ settings: { currency: 'XXX', onboardingCompleted: true } }, '2026-12-24T10:00:00.000Z');
+    expect(data?.settings.currency).toBe('EUR');
+    expect(data?.settings.accentColor).toBe(DEFAULT_ACCENT);
+  });
+
+  it('importe une sauvegarde JSON 1.8.2 en ignorant le simulateur et en migrant l’accent et la série', () => {
+    const backup = {
+      app: 'TradeLab',
+      schemaVersion: 1,
+      exportedAt: '2026-11-15T10:00:00.000Z',
+      appVersion: '1.8.2',
+      data: {
+        settings: { id: 'user', currency: 'EUR', accentColor: '#586A82', onboardingCompleted: true, marketDataMode: 'demo' },
+        portfolio: { id: 'current', initialCapital: '5000.00', cash: '4800.00', currency: 'EUR' },
+        positions: [{ id: 'pos-1', assetId: 'eth' }],
+        transactions: [{ id: 'tx-1', assetId: 'eth' }],
+        journal: [{ id: 'j-1' }],
+        snapshots: [{ id: 's-1' }],
+        lessonProgress: {
+          'm3-l1': { id: 'm3-l1', lessonId: 'm3-l1', completed: true, progress: 100, score: 90, attempts: 1, completedAt: '2026-11-14T12:00:00.000Z', updatedAt: '2026-11-14T12:05:00.000Z' },
+        },
+        favorites: ['btc', 'eth', 'inconnu'],
+        coachMessages: [],
+      },
+    };
+    const result = validateBackupFile(backup);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const data = result.backup.data;
+    expect(data.settings.accentColor).toBe(DEFAULT_ACCENT);
+    expect('marketDataMode' in data.settings).toBe(false);
+    expect('portfolio' in data).toBe(false);
+    expect(data.favorites).toEqual(['btc', 'eth']);
+    expect(data.streak.current).toBe(1);
+    expect(data.streak.activeDates).toHaveLength(1);
+  });
+
+  it('refuse toujours une sauvegarde avec une devise non prise en charge', () => {
+    const backup = JSON.parse(JSON.stringify(buildBackupFile(createDefaultData('2026-12-23T10:00:00.000Z'))));
+    backup.data.settings.currency = 'XXX';
+    const result = validateBackupFile(backup);
+    expect(result.ok).toBe(false);
   });
 });
