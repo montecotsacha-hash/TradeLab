@@ -257,7 +257,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateSettings = useCallback<AppActions['updateSettings']>(
     (patch) => {
       commitMutation((current, nowIso) => {
-        const next: UserSettings = { ...current.settings, updatedAt: nowIso };
+        // Tout réglage enregistré ici est postérieur à la migration : un choix explicite de « Système » est conservé.
+        const next: UserSettings = { ...current.settings, updatedAt: nowIso, motionMigrated: true };
         if (patch.name !== undefined) next.name = String(patch.name).trim().slice(0, 60);
         if (patch.theme !== undefined && ['system', 'light', 'dark'].includes(patch.theme)) next.theme = patch.theme;
         if (patch.accentColor !== undefined) next.accentColor = parseHexColor(patch.accentColor) ?? DEFAULT_ACCENT;

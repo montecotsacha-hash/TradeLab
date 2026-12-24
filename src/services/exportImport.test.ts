@@ -8,6 +8,7 @@ describe('Sauvegarde — réglage des retours haptiques', () => {
     const data = createDefaultData('2026-12-23T10:00:00.000Z');
     expect(data.settings.hapticsEnabled).toBe(true);
     expect(data.settings.motion).toBe('full');
+    expect(data.settings.motionMigrated).toBe(true);
 
     const file = buildBackupFile(data);
     const result = validateBackupFile(file);
@@ -98,6 +99,9 @@ describe('Migration des anciennes données IndexedDB et sauvegardes JSON', () =>
     if (!data) return;
     expect(data.settings.hapticsEnabled).toBe(true);
     expect(data.settings.accentColor).toBe(DEFAULT_ACCENT);
+    // Ancien profil resté sur « Système » (sans marqueur) : migré une fois vers « Complètes ».
+    expect(data.settings.motion).toBe('full');
+    expect(data.settings.motionMigrated).toBe(true);
     expect(data.settings.interestedMarkets).toEqual(['crypto', 'stocks']);
     expect('marketDataMode' in data.settings).toBe(false);
     expect('portfolio' in data).toBe(false);
@@ -120,6 +124,33 @@ describe('Migration des anciennes données IndexedDB et sauvegardes JSON', () =>
     expect(data?.settings.currency).toBe('EUR');
     expect(data?.settings.accentColor).toBe(DEFAULT_ACCENT);
     expect(data?.settings.motion).toBe('full');
+  });
+
+  it('migre une seule fois « Système » vers « Complètes » et conserve ensuite le choix explicite', () => {
+    // Ancien profil : « Système » sans marqueur → passe en « Complètes ».
+    const migrated = sanitizeStoredData(
+      { settings: { currency: 'EUR', motion: 'system', onboardingCompleted: true } },
+      '2026-12-24T10:00:00.000Z',
+    );
+    expect(migrated?.settings.motion).toBe('full');
+    expect(migrated?.settings.motionMigrated).toBe(true);
+    if (!migrated) return;
+
+    // Choix explicite de « Système » après migration : conservé au rechargement et dans les sauvegardes.
+    const chosen: typeof migrated = { ...migrated, settings: { ...migrated.settings, motion: 'system' } };
+    const reloaded = sanitizeStoredData(JSON.parse(JSON.stringify(chosen)), '2026-12-24T10:05:00.000Z');
+    expect(reloaded?.settings.motion).toBe('system');
+    const roundTrip = validateBackupFile(buildBackupFile(chosen));
+    expect(roundTrip.ok).toBe(true);
+    if (roundTrip.ok) expect(roundTrip.backup.data.settings.motion).toBe('system');
+
+    // Un ancien profil explicitement en « Réduites » reste réduit.
+    const reduced = sanitizeStoredData(
+      { settings: { currency: 'EUR', motion: 'reduced', onboardingCompleted: true } },
+      '2026-12-24T10:00:00.000Z',
+    );
+    expect(reduced?.settings.motion).toBe('reduced');
+    expect(reduced?.settings.motionMigrated).toBe(true);
   });
 
   it('importe une sauvegarde JSON 1.8.2 en ignorant le simulateur et en migrant l’accent et la série', () => {

@@ -63,13 +63,22 @@ function normalizeSettings(raw: UnknownRecord, nowIso: string, fallbackCurrency:
   const motions = ['system', 'reduced', 'full'];
   const levels = ['beginner', 'intermediate', 'advanced'];
 
+  // Migration unique : un ancien profil resté sur « Système » (sans marqueur) passe en « Complètes ».
+  // Les réglages réenregistrés portent motionMigrated: true : un choix explicite de « Système » est conservé.
+  const requestedMotion =
+    typeof raw.motion === 'string' && motions.includes(raw.motion)
+      ? (raw.motion as UserSettings['motion'])
+      : defaults.motion;
+  const motion: UserSettings['motion'] = raw.motionMigrated !== true && requestedMotion === 'system' ? 'full' : requestedMotion;
+
   const settings: UserSettings = {
     id: 'user',
     name: stringValue(raw.name, '').slice(0, 60),
     currency,
     theme: typeof raw.theme === 'string' && themes.includes(raw.theme) ? (raw.theme as UserSettings['theme']) : 'system',
     accentColor: normalizeAccentColor(raw.accentColor),
-    motion: typeof raw.motion === 'string' && motions.includes(raw.motion) ? (raw.motion as UserSettings['motion']) : defaults.motion,
+    motion,
+    motionMigrated: true,
     hapticsEnabled: typeof raw.hapticsEnabled === 'boolean' ? raw.hapticsEnabled : defaults.hapticsEnabled,
     level: typeof raw.level === 'string' && levels.includes(raw.level) ? (raw.level as UserSettings['level']) : 'beginner',
     interestedMarkets: [...new Set(interestedMarkets)],

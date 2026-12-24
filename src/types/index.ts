@@ -33,6 +33,8 @@ export interface UserSettings {
   theme: ThemeMode;
   accentColor: string;
   motion: MotionPreference;
+  /** Vrai une fois la migration unique « Système » → « Complètes » effectuée (toujours vrai pour les profils créés depuis 1.9.3). */
+  motionMigrated: boolean;
   hapticsEnabled: boolean;
   level: TradingLevel;
   interestedMarkets: AssetCategory[];
