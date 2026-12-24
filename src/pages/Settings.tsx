@@ -35,8 +35,8 @@ import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
 import { useNativeState, usePwaState, useAppUpdateState } from '../hooks/useNativeState';
 import { applyPwaUpdate, checkForUpdate } from '../services/pwa';
-import { applyAppUpdate, checkForAppUpdate, getAppUpdateSnapshot } from '../services/appUpdate';
-import { getInstallInstructions, haptic, hasNativeBridge, promptInstall, resetInstallBannerDismissal, setHapticsEnabled } from '../services/native';
+import { applyAppUpdate, checkForAppUpdate, getAppUpdateSnapshot, getInstalledAppVersion } from '../services/appUpdate';
+import { getInstallInstructions, haptic, isNativeApp, promptInstall, resetInstallBannerDismissal, setHapticsEnabled } from '../services/native';
 import {
   computeStoragePercent,
   formatBytes,
@@ -45,7 +45,7 @@ import {
   shareApp,
   type StorageStatus,
 } from '../services/device';
-import { APP_NAME, APP_REPO_URL, APP_VERSION, DISCLAIMER_TEXT } from '../state/defaults';
+import { APP_NAME, APP_REPO_URL, DISCLAIMER_TEXT } from '../state/defaults';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, parseHexColor } from '../theme/scheme';
 import { downloadBackup, validateBackupFile } from '../services/exportImport';
 import { formatDateTime } from '../domain/format';
@@ -124,6 +124,8 @@ export function SettingsPage({ section }: { section: string | null }) {
   const native = useNativeState();
   const pwa = usePwaState();
   const appUpdate = useAppUpdateState();
+  const nativeApp = isNativeApp();
+  const installedVersion = getInstalledAppVersion();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updatingApp, setUpdatingApp] = useState(false);
   const [updateMessage, setUpdateMessage] = useState<{ tone: 'info' | 'success' | 'warning' | 'error'; text: string } | null>(null);
@@ -342,28 +344,37 @@ export function SettingsPage({ section }: { section: string | null }) {
     setCheckingUpdate(true);
     setUpdateMessage(null);
     try {
+      if (nativeApp) {
+        // Application Android : la version installée de l'APK fait foi (pas le bundle web).
+        const releaseResult = await checkForAppUpdate();
+        const snapshot = getAppUpdateSnapshot();
+        const releaseInfo = snapshot.info;
+        if (releaseResult === 'update' && releaseInfo) {
+          setUpdateMessage({
+            tone: 'success',
+            text: `Nouvelle version ${releaseInfo.version} disponible. Touchez « Mettre à jour » pour la télécharger et l’installer.`,
+          });
+          showToast('Nouvelle version disponible.', 'success');
+        } else if (releaseResult === 'offline') {
+          setUpdateMessage({ tone: 'warning', text: 'Vérification impossible hors ligne. Réessayez une fois reconnecté.' });
+        } else if (releaseResult === 'current') {
+          setUpdateMessage({ tone: 'info', text: 'TradeLab est à jour.' });
+          showToast('TradeLab est à jour.', 'success');
+        } else {
+          setUpdateMessage({ tone: 'warning', text: 'Vérification impossible pour le moment. Vérifiez votre connexion puis réessayez.' });
+        }
+        return;
+      }
+      // Site / PWA : seule la mise à jour du service worker compte.
       const pwaResult = await checkForUpdate();
-      const releaseResult = await checkForAppUpdate();
-      const snapshot = getAppUpdateSnapshot();
-      const releaseInfo = snapshot.info;
-      if (releaseResult === 'update' && releaseInfo) {
-        setUpdateMessage({
-          tone: 'success',
-          text: hasNativeBridge()
-            ? `Nouvelle version ${releaseInfo.version} disponible. Touchez « Mettre à jour » pour la télécharger et l’installer.`
-            : `Nouvelle version ${releaseInfo.version} disponible sur GitHub.`,
-        });
-        showToast('Nouvelle version disponible.', 'success');
-      } else if (pwaResult === 'update') {
+      if (pwaResult === 'update') {
         setUpdateMessage({ tone: 'success', text: 'Une nouvelle version est prête. Redémarrez l’application pour l’installer.' });
         showToast('Mise à jour prête.', 'success');
-      } else if (pwaResult === 'offline' || releaseResult === 'offline') {
+      } else if (pwaResult === 'offline') {
         setUpdateMessage({ tone: 'warning', text: 'Vérification impossible hors ligne. Réessayez une fois reconnecté.' });
-      } else if (releaseResult === 'current' || pwaResult === 'current') {
+      } else if (pwaResult === 'current') {
         setUpdateMessage({ tone: 'info', text: 'TradeLab est à jour.' });
         showToast('TradeLab est à jour.', 'success');
-      } else if (releaseResult === 'error' || snapshot.error) {
-        setUpdateMessage({ tone: 'warning', text: 'Vérification impossible pour le moment. Vérifiez votre connexion puis réessayez.' });
       } else {
         setUpdateMessage({ tone: 'info', text: 'Vérification des mises à jour indisponible sur cet appareil.' });
       }
@@ -606,8 +617,8 @@ export function SettingsPage({ section }: { section: string | null }) {
             <dl className="info-list">
               <div><dt>Mode d’affichage</dt><dd>{native.standalone ? 'Application installée (plein écran)' : 'Navigateur'}</dd></div>
               <div><dt>Appareil détecté</dt><dd>{native.platform === 'android' ? 'Android' : native.platform === 'ios' ? 'iPhone / iPad' : 'Ordinateur'}</dd></div>
-              <div><dt>Version</dt><dd>TradeLab {APP_VERSION}{pwa.needRefresh ? ' · mise à jour prête' : pwa.registered ? ' · à jour' : ''}</dd></div>
-              <div><dt>Hors ligne</dt><dd>{pwa.offlineReady || pwa.registered ? 'Prêt à fonctionner sans réseau' : 'Préparation automatique après la première visite'}</dd></div>
+              <div><dt>Version</dt><dd>TradeLab {installedVersion}{!nativeApp ? (pwa.needRefresh ? ' · mise à jour prête' : pwa.registered ? ' · à jour' : '') : ''}</dd></div>
+              <div><dt>Hors ligne</dt><dd>{nativeApp ? 'Inclus dans l’application' : pwa.offlineReady || pwa.registered ? 'Prêt à fonctionner sans réseau' : 'Préparation automatique après la première visite'}</dd></div>
               <div>
                 <dt>Stockage local</dt>
                 <dd>
@@ -663,18 +674,16 @@ export function SettingsPage({ section }: { section: string | null }) {
                 </Button>
               ) : null}
             </div>
-            {appUpdate.available && appUpdate.info ? (() => {
+            {nativeApp && appUpdate.available && appUpdate.info ? (() => {
               const downloading = appUpdate.installStatus === 'downloading';
               const installing = appUpdate.installStatus === 'installing';
               const working = updatingApp || downloading || installing;
               return (
                 <div className="settings-app-update">
                   <Callout tone="success" title={`Nouvelle version ${appUpdate.info.version}`}>
-                    {hasNativeBridge()
-                      ? 'Téléchargez et installez la nouvelle version sans quitter l’application.'
-                      : 'Une nouvelle version est disponible sur GitHub.'}
+                    Téléchargez et installez la nouvelle version sans quitter l’application.
                   </Callout>
-                  {hasNativeBridge() && appUpdate.installMessage ? (
+                  {appUpdate.installMessage ? (
                     <Callout tone={appUpdate.installStatus === 'failed' ? 'warning' : 'info'}>
                       {appUpdate.installMessage}
                     </Callout>
@@ -839,7 +848,7 @@ export function SettingsPage({ section }: { section: string | null }) {
             <div className="settings-about__head">
               <BrandMark size={56} />
               <div>
-                <h2 className="card-title">{APP_NAME} <span className="muted">v{APP_VERSION}</span></h2>
+                <h2 className="card-title">{APP_NAME} <span className="muted">v{installedVersion}</span></h2>
                 <p className="muted small">Apprendre le trading, s’entraîner sans argent réel et suivre sa progression.</p>
               </div>
             </div>
@@ -857,7 +866,7 @@ export function SettingsPage({ section }: { section: string | null }) {
                 <span className="btn__label">Code source GitHub</span>
                 <ExternalLink size={15} aria-hidden />
               </a>
-              <span className="muted small">Version {APP_VERSION} · React, TypeScript, Vite, Material You</span>
+              <span className="muted small">Version {installedVersion} · React, TypeScript, Vite, Material You</span>
             </div>
             <details className="settings-credits">
               <summary>Technologies et licences</summary>

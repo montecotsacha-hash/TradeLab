@@ -1,10 +1,11 @@
 import { APP_VERSION } from '../state/defaults';
-import { downloadAndInstallApk, hasNativeBridge, openExternalUrl } from './native';
+import { downloadAndInstallApk, getNativeAppVersion, hasNativeBridge, isNativeApp, openExternalUrl } from './native';
 import {
   APP_UPDATE_CHECK_INTERVAL_MS,
   buildUpdateInfo,
   createAppUpdateStore,
   isNewerVersion,
+  resolveInstalledVersion,
   shouldCheckUpdate,
   type ApkInstallStatus,
   type AppUpdateInfo,
@@ -56,10 +57,15 @@ export async function fetchLatestRelease(fetchImpl: typeof fetch = fetch): Promi
   }
 }
 
+/** Version installée : versionName de l'APK sur Android, version du bundle sur le web. */
+export function getInstalledAppVersion(): string {
+  return resolveInstalledVersion(getNativeAppVersion(), APP_VERSION);
+}
+
 export async function checkForAppUpdate(
   options: { silent?: boolean; currentVersion?: string } = {},
 ): Promise<AppUpdateCheckResult> {
-  const currentVersion = options.currentVersion ?? APP_VERSION;
+  const currentVersion = options.currentVersion ?? getInstalledAppVersion();
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return 'unsupported';
   store.markChecking();
   try {
@@ -106,7 +112,7 @@ export async function applyAppUpdate(): Promise<ApplyAppUpdateOutcome> {
       if (result === 'permission_required') {
         store.setInstallStatus(
           'permission_required',
-          'Autorisez l’installation depuis TradeLab, puis touchez « Mettre à jour ».'
+          'Autorisez l’installation depuis TradeLab : le téléchargement reprendra automatiquement.'
         );
         return 'permission_required';
       }
@@ -128,6 +134,19 @@ function handleNativeUpdateEvent(event: Event): void {
   const detail = (event as CustomEvent<{ status?: string; message?: string }>).detail;
   const status = detail?.status;
   const message = detail?.message ? detail.message : null;
+  if (status === 'up_to_date') {
+    // L'APK installé (ou le fichier téléchargé) est déjà à jour : plus de bandeau
+    // et état d'installation remis à zéro pour un futur contrôle.
+    store.markUpToDate();
+    store.setInstallStatus('idle', null);
+    store.setCheckedAt(Date.now());
+    return;
+  }
+  if (status === 'idle') {
+    // Retour de l'installateur sans mise à jour appliquée : le bouton redevient actif.
+    store.setInstallStatus('idle', null);
+    return;
+  }
   const allowed: ApkInstallStatus[] = ['downloading', 'installing', 'permission_required', 'failed'];
   if (status && (allowed as string[]).includes(status)) {
     store.setInstallStatus(status as ApkInstallStatus, message);
@@ -137,6 +156,8 @@ function handleNativeUpdateEvent(event: Event): void {
 export function initAppUpdate(): void {
   if (initStarted || typeof window === 'undefined') return;
   initStarted = true;
+  // Les releases GitHub concernent l'APK Android ; la PWA a son propre service worker.
+  if (!isNativeApp()) return;
 
   const autoCheck = () => {
     if (document.visibilityState !== 'visible') return;

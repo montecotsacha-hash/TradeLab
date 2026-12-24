@@ -8,6 +8,7 @@ import {
   isNewerVersion,
   normalizeVersionTag,
   parseVersionParts,
+  resolveInstalledVersion,
   shouldCheckUpdate,
 } from './appUpdateCore';
 
@@ -21,6 +22,15 @@ describe('Détection de nouvelle version TradeLab', () => {
     expect(isNewerVersion('1.6.0', '1.5.1')).toBe(true);
     expect(isNewerVersion('1.5.1', '1.5.1')).toBe(false);
     expect(isNewerVersion('1.4.0', '1.5.1')).toBe(false);
+  });
+
+  it('privilégie la version de l’APK installé sur celle du bundle web', () => {
+    expect(resolveInstalledVersion('2.1.1', '2.1.0')).toBe('2.1.1');
+    expect(resolveInstalledVersion('2.1.0', '2.1.1')).toBe('2.1.0');
+    expect(resolveInstalledVersion(' v2.1.1 ', '2.1.0')).toBe('2.1.1');
+    expect(resolveInstalledVersion(null, '2.1.0')).toBe('2.1.0');
+    expect(resolveInstalledVersion('', '2.1.0')).toBe('2.1.0');
+    expect(resolveInstalledVersion('inconnue', '2.1.0')).toBe('2.1.0');
   });
 
   it('trouve l’asset APK et construit les infos de release', () => {

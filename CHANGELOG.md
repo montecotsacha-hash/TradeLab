@@ -2,6 +2,14 @@
 
 Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
 
+## 2.1.1 — 24 décembre 2026
+
+🔧 **Modifié**
+- Mise à jour Android plus fiable : la version installée de l’APK fait foi, le fichier téléchargé est vérifié et l’installateur s’ouvre au retour dans l’application.
+- Mise à jour du site (PWA) : la nouvelle version reste en attente, le bandeau n’apparaît que lorsqu’elle est prête et « Redémarrer » charge réellement la nouvelle version.
+- Plus de bandeau de mise à jour après une mise à jour installée ; purge des anciens caches web au premier démarrage après mise à jour.
+- Version 2.1.1 (versionCode 24).
+
 ## 2.1.0 — 24 décembre 2026
 
 ✅ **Ajouté**

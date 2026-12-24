@@ -36,7 +36,10 @@ export default defineConfig(({ mode }) => {
       react(),
       marketDevApi(env),
       VitePWA({
-        registerType: 'autoUpdate',
+        // Mode « prompt » : une nouvelle version reste en attente et n'est appliquée
+        // qu'après validation (bandeau « Redémarrer »), ce qui évite les rechargements
+        // hasardeux et les faux bandeaux de mise à jour.
+        registerType: 'prompt',
         injectRegister: null,
         includeAssets: ['favicon.ico', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'offline.html'],
         manifest: {
@@ -97,7 +100,7 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [/\/api\//],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
-          skipWaiting: true,
+          skipWaiting: false,
         },
         devOptions: { enabled: false },
       }),

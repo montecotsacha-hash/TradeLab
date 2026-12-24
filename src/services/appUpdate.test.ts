@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest';
-import { apkFileNameFromUrl, fetchLatestRelease } from './appUpdate';
+import { afterEach, describe, expect, it } from 'vitest';
+import { apkFileNameFromUrl, fetchLatestRelease, getInstalledAppVersion } from './appUpdate';
+import { APP_VERSION } from '../state/defaults';
 
 describe('Dernière release GitHub', () => {
+  afterEach(() => {
+    delete (globalThis as { window?: unknown }).window;
+  });
+
+  it('lit la version native de l’APK quand elle existe, sinon celle du bundle web', () => {
+    delete (globalThis as { window?: unknown }).window;
+    expect(getInstalledAppVersion()).toBe(APP_VERSION);
+    (globalThis as { window?: unknown }).window = { TradeLabNative: { getAppVersion: () => '2.1.1' } };
+    expect(getInstalledAppVersion()).toBe('2.1.1');
+    (globalThis as { window?: unknown }).window = { TradeLabNative: { getAppVersion: () => '' } };
+    expect(getInstalledAppVersion()).toBe(APP_VERSION);
+  });
+
   it('lit l’API latest puis retombe sur la liste des releases', async () => {
     const calls: string[] = [];
     const fakeFetch = (async (url: string | URL | Request) => {

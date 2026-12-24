@@ -7,9 +7,11 @@ import {
   downloadAndInstallApk,
   getHapticPattern,
   getInstallInstructions,
+  getNativeAppVersion,
   getNativeSnapshot,
   haptic,
   hasNativeBridge,
+  isNativeApp,
   isStandaloneFrom,
   openExternalUrl,
   saveTextFileToDevice,
@@ -118,6 +120,32 @@ describe('Pont natif Android (mises à jour et exports)', () => {
     // Ancien APK sans cette fonction native : repli géré par l'appelant.
     (globalThis as { window?: unknown }).window = { TradeLabNative: { openExternal: () => undefined } };
     expect(downloadAndInstallApk('https://example.com/app.apk', 'app.apk')).toBe('unsupported');
+  });
+
+  it('lit la version de l’APK installé et distingue l’application native du site', () => {
+    (globalThis as { window?: unknown }).window = {
+      TradeLabNative: { getAppVersion: () => ' 2.1.1 ' },
+    };
+    expect(isNativeApp()).toBe(true);
+    expect(getNativeAppVersion()).toBe('2.1.1');
+
+    (globalThis as { window?: unknown }).window = { TradeLabNative: { getAppVersion: () => '   ' } };
+    expect(getNativeAppVersion()).toBeNull();
+    (globalThis as { window?: unknown }).window = { TradeLabNative: {} };
+    expect(isNativeApp()).toBe(true);
+    expect(getNativeAppVersion()).toBeNull();
+
+    // Application Capacitor native sans pont TradeLab.
+    (globalThis as { window?: unknown }).window = { Capacitor: { isNativePlatform: () => true } };
+    expect(isNativeApp()).toBe(true);
+    expect(getNativeAppVersion()).toBeNull();
+
+    // Site ou PWA dans un navigateur.
+    (globalThis as { window?: unknown }).window = { Capacitor: { getPlatform: () => 'web' } };
+    expect(isNativeApp()).toBe(false);
+    (globalThis as { window?: unknown }).window = {};
+    expect(isNativeApp()).toBe(false);
+    expect(getNativeAppVersion()).toBeNull();
   });
 
   it('retombe sur un téléchargement web classique sans pont', () => {

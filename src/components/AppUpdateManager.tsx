@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download, RefreshCw, X } from 'lucide-react';
 import { applyAppUpdate } from '../services/appUpdate';
-import { hasNativeBridge } from '../services/native';
+import { isNativeApp } from '../services/native';
 import { useAppUpdateState } from '../hooks/useNativeState';
 import { useUI } from '../state/UIContext';
 
@@ -16,7 +16,7 @@ export function AppUpdateManager() {
   }, [update.available]);
 
   // Le bandeau de release concerne l'APK Android ; la PWA a son propre bandeau de mise à jour.
-  if (!hasNativeBridge() || !update.available || update.dismissed || dismissed || !update.info) return null;
+  if (!isNativeApp() || !update.available || update.dismissed || dismissed || !update.info) return null;
 
   const downloading = update.installStatus === 'downloading';
   const installing = update.installStatus === 'installing';

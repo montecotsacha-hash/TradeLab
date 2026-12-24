@@ -77,6 +77,20 @@ export function isNewerVersion(latest: string, current: string): boolean {
   return compareVersions(latest, current) > 0;
 }
 
+/**
+ * Version réellement installée : celle de l'APK Android si elle est fournie par le
+ * natif, sinon la version du bundle web. Évite de redemander une mise à jour déjà
+ * installée quand le bundle web venait d'un ancien cache.
+ */
+export function resolveInstalledVersion(
+  nativeVersion: string | null | undefined,
+  webVersion: string,
+): string {
+  const normalized = normalizeVersionTag(nativeVersion ?? '');
+  if (/^\d+(?:\.\d+)*$/.test(normalized)) return normalized;
+  return normalizeVersionTag(webVersion);
+}
+
 /** Trouve l'asset APK dans une release (le premier fichier .apk). */
 export function findApkAsset(release: GitHubRelease): GitHubReleaseAsset | null {
   const assets = release?.assets ?? [];

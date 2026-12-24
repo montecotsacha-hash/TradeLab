@@ -95,6 +95,12 @@ interface TradeLabNativeBridge {
   openExternal?: (url: string) => void;
   saveTextFile?: (filename: string, mimeType: string, content: string) => boolean;
   downloadAndInstallApk?: (url: string, filename: string) => string;
+  getAppVersion?: () => string;
+}
+
+interface CapacitorRuntime {
+  isNativePlatform?: () => boolean;
+  getPlatform?: () => string;
 }
 
 export type ApkInstallStart = 'started' | 'permission_required' | 'error' | 'unsupported';
@@ -109,6 +115,36 @@ function getNativeBridge(): TradeLabNativeBridge | null {
 /** Vrai dans l'application Android (pont natif disponible). */
 export function hasNativeBridge(): boolean {
   return getNativeBridge() !== null;
+}
+
+/**
+ * Vrai dans l'application Android (pont natif ou moteur Capacitor), faux dans un
+ * navigateur ou une PWA installée depuis le site.
+ */
+export function isNativeApp(): boolean {
+  if (hasNativeBridge()) return true;
+  if (typeof window === 'undefined') return false;
+  const capacitor = (window as unknown as { Capacitor?: CapacitorRuntime }).Capacitor;
+  if (!capacitor || typeof capacitor !== 'object') return false;
+  try {
+    if (typeof capacitor.isNativePlatform === 'function') return capacitor.isNativePlatform() === true;
+    const platform = typeof capacitor.getPlatform === 'function' ? capacitor.getPlatform() : '';
+    return Boolean(platform && platform !== 'web');
+  } catch {
+    return false;
+  }
+}
+
+/** Version installée de l'APK Android (versionName), ou null hors application native. */
+export function getNativeAppVersion(): string | null {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.getAppVersion !== 'function') return null;
+  try {
+    const version = String(bridge.getAppVersion() ?? '').trim();
+    return version.length > 0 ? version : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Ouvre une URL hors de l'application (navigateur système sur Android). */
