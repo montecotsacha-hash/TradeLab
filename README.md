@@ -37,7 +37,7 @@ TradeLab est une application pédagogique d'information sur les marchés, instal
 - **PWA** : manifest complet (icônes 192/512/maskable, raccourcis Accueil, Academy, Marchés, `share_target`), service worker généré au build, page de repli `offline.html`, mode hors ligne pour les leçons, le glossaire, les favoris et les préférences.
 - **Mises à jour** : bandeau « Nouvelle version disponible » pour la PWA ; dans l'APK Android, vérification de la dernière release GitHub et téléchargement de l'APK dans l'application.
 - **Confort natif** : bouton Retour Android qui ferme d'abord une feuille ou une boîte de dialogue, tirer vers le bas pour actualiser les cours (Accueil, Marchés), balayer horizontalement pour changer d'onglet, feuilles glissables, retours haptiques réglables, badge de notifications non lues, partage natif et partage entrant Android vers TradeCoach.
-- **Version** : 1.9.4 (`versionCode` 19 pour l'APK).
+- **Version** : 1.9.5 (`versionCode` 20 pour l'APK).
 
 ## Routes
 

@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.tradelab.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 19
-        versionName "1.9.4"
+        versionCode 20
+        versionName "1.9.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

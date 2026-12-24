@@ -30,6 +30,8 @@ export function Mascot({
 
   return (
     <motion.svg
+      // Remonte le SVG quand le réglage change : aucune animation résiduelle ne continue après « Réduites ».
+      key={reduced ? 'reduced' : 'full'}
       className={className}
       width={size}
       height={size}
