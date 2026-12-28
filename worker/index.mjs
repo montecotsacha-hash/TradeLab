@@ -38,6 +38,19 @@ const ASSETS = {
   'xpt-usd': ['USD', 'XPT/USD', 'PL=F'],
 };
 
+// En-têtes « aucun cache » : navigateur, CDN Cloudflare et caches intermédiaires.
+// Le CDN de la plateforme peut encore conserver une copie de courte durée pendant un
+// déploiement ; ces en-têtes limitent les autres caches.
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+  'CDN-Cache-Control': 'no-store',
+  'Cloudflare-CDN-Cache-Control': 'no-store',
+};
+
+function applyNoStore(headers) {
+  for (const [name, value] of Object.entries(NO_STORE_HEADERS)) headers.set(name, value);
+}
+
 const QUOTE_CACHE_TTL_MS = 45_000;
 const ERROR_CACHE_TTL_MS = 12_000;
 const HISTORY_CACHE_TTL_MS = 5 * 60_000;
@@ -373,12 +386,12 @@ export default {
           status: 404,
           headers: {
             'Content-Type': 'text/plain; charset=utf-8',
-            'Cache-Control': 'no-store',
+            ...NO_STORE_HEADERS,
           },
         });
       } else if (!assetResponse.ok) {
         // Réponse d'erreur : ne jamais la mettre en cache.
-        headers.set('Cache-Control', 'no-store');
+        applyNoStore(headers);
         changed = true;
       }
     } else if (
@@ -390,9 +403,9 @@ export default {
         url.pathname === '/manifest.webmanifest' ||
         url.pathname === '/offline.html')
     ) {
-      // Toujours servir ces fichiers depuis le déploiement courant, sans cache intermédiaire :
-      // un nouveau déploiement doit être vu immédiatement par le service worker et par la page.
-      headers.set('Cache-Control', 'no-store');
+      // Ces fichiers ne doivent pas être retenus par le navigateur ni par un cache intermédiaire :
+      // le service worker et la page doivent toujours voir le déploiement courant.
+      applyNoStore(headers);
       changed = true;
     }
     if (changed) {

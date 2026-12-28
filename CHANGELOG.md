@@ -2,11 +2,18 @@
 
 Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
 
+## 2.2.5 — 28 décembre 2026
+
+🔧 **Modifié**
+- Site (PWA) : `index.html`, `sw.js`, le manifeste et la page hors ligne sont envoyés avec les en-têtes `no-store` du navigateur et du CDN (`CDN-Cache-Control`, `Cloudflare-CDN-Cache-Control`). Le CDN de la plateforme peut encore garder une copie de courte durée pendant un déploiement.
+- Site (PWA) : tests automatisés du worker (fichier `/assets/…` introuvable → 404 non mis en cache, vrais assets immuables, `index.html` et `sw.js` sans cache, proxy de marché hors cache).
+- Version 2.2.5 (versionCode 30).
+
 ## 2.2.4 — 28 décembre 2026
 
 🔧 **Modifié**
 - Site (PWA) : un fichier `/assets/…` introuvable (déploiement en cours de propagation, ancien chunk d’une page en cache) renvoie désormais une erreur 404 non mise en cache, au lieu de la page HTML de repli mise en cache un an comme un fichier immuable.
-- Site (PWA) : `index.html`, `sw.js`, le manifeste et la page hors ligne sont servis sans cache intermédiaire, pour que chaque déploiement soit vu immédiatement.
+- Site (PWA) : `index.html`, `sw.js`, le manifeste et la page hors ligne sont envoyés avec des en-têtes `no-store` (navigateur et CDN).
 - Version 2.2.4 (versionCode 29).
 
 ## 2.2.3 — 28 décembre 2026
