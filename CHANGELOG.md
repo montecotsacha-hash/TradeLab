@@ -2,6 +2,14 @@
 
 Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
 
+## 2.2.7 — 28 décembre 2026
+
+✅ **Ajouté**
+- Réglages (À propos) : bouton « Journal des modifications » pour ouvrir l’historique des versions sur GitHub.
+
+🔧 **Modifié**
+- Version 2.2.7 (versionCode 32).
+
 ## 2.2.6 — 28 décembre 2026
 
 ✅ **Ajouté**

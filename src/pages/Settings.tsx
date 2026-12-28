@@ -20,6 +20,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  ScrollText,
   Share2,
   ShieldAlert,
   ShieldCheck,
@@ -898,6 +899,11 @@ export function SettingsPage({ section }: { section: string | null }) {
               <a className="btn btn--outlined" href={APP_REPO_URL} target="_blank" rel="noreferrer noopener">
                 <Code size={18} aria-hidden />
                 <span className="btn__label">Code source GitHub</span>
+                <ExternalLink size={15} aria-hidden />
+              </a>
+              <a className="btn btn--outlined" href={`${APP_REPO_URL}/blob/main/CHANGELOG.md`} target="_blank" rel="noreferrer noopener">
+                <ScrollText size={18} aria-hidden />
+                <span className="btn__label">Journal des modifications</span>
                 <ExternalLink size={15} aria-hidden />
               </a>
               <span className="muted small">Version {installedVersion} · React, TypeScript, Vite, Material You</span>
