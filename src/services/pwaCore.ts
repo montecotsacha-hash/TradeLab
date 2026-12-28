@@ -9,8 +9,7 @@ export interface PwaState {
   applying: boolean;
 }
 
-// Vérification automatique rapprochée : un bandeau de mise à jour doit apparaître
-// rapidement quand l'application reste ouverte ou revient au premier plan.
+/** Intervalle minimal entre deux vérifications automatiques de mise à jour (retour au premier plan ou minuteur). */
 export const PWA_UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 export function createPwaStore(initial?: Partial<PwaState>) {

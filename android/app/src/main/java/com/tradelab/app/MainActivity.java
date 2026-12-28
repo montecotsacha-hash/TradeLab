@@ -345,10 +345,15 @@ public class MainActivity extends BridgeActivity {
         }
         PackageInfo archive = archivePackageInfo(file);
         if (archive == null || archive.packageName == null || !getPackageName().equals(archive.packageName)) {
+            //noinspection ResultOfMethodCallIgnored
+            file.delete();
             clearReadyApk();
             return false;
         }
         if (PackageInfoCompat.getLongVersionCode(archive) <= currentVersionCode()) {
+            // Mise à jour déjà installée : on efface l'APK devenu inutile.
+            //noinspection ResultOfMethodCallIgnored
+            file.delete();
             clearReadyApk();
             return false;
         }

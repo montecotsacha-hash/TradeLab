@@ -120,9 +120,9 @@ export function initPwa(): void {
   });
   // Retour du réseau : on revérifie tout de suite, même si la dernière tentative a échoué.
   window.addEventListener('online', () => autoCheck(true));
-  window.setInterval(() => {
-    if (document.visibilityState === 'visible') autoCheck();
-  }, PWA_UPDATE_CHECK_INTERVAL_MS);
+  // Le minuteur bat toutes les minutes ; shouldAutoCheck espace les vérifications réelles
+  // de PWA_UPDATE_CHECK_INTERVAL_MS (sans doublement de la période dû à la dérive du minuteur).
+  window.setInterval(() => autoCheck(), Math.min(PWA_UPDATE_CHECK_INTERVAL_MS, 60 * 1000));
 }
 
 /** Attend qu'un worker en cours d'installation termine son installation (ou échoue). */
