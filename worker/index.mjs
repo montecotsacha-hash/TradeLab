@@ -355,10 +355,26 @@ export default {
       }
     }
     const assetResponse = await env.ASSETS.fetch(request);
-    // Les fichiers de /assets/ portent un empreinte de contenu : cache long et immuable.
+    const headers = new Headers(assetResponse.headers);
+    let changed = false;
     if (url.pathname.startsWith('/assets/') && assetResponse.ok) {
-      const headers = new Headers(assetResponse.headers);
+      // Les fichiers de /assets/ portent une empreinte de contenu : cache long et immuable.
       headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+      changed = true;
+    } else if (
+      assetResponse.ok &&
+      (url.pathname === '/' ||
+        url.pathname === '/index.html' ||
+        url.pathname === '/sw.js' ||
+        url.pathname === '/manifest.webmanifest' ||
+        url.pathname === '/offline.html')
+    ) {
+      // Toujours revalider ces fichiers : un nouveau déploiement doit être vu
+      // immédiatement par le service worker et par la page d'accueil.
+      headers.set('Cache-Control', 'no-cache');
+      changed = true;
+    }
+    if (changed) {
       return new Response(assetResponse.body, {
         status: assetResponse.status,
         statusText: assetResponse.statusText,

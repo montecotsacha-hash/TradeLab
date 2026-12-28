@@ -372,6 +372,8 @@ export function SettingsPage({ section }: { section: string | null }) {
         showToast('Mise à jour prête.', 'success');
       } else if (pwaResult === 'offline') {
         setUpdateMessage({ tone: 'warning', text: 'Vérification impossible hors ligne. Réessayez une fois reconnecté.' });
+      } else if (pwaResult === 'error') {
+        setUpdateMessage({ tone: 'warning', text: 'Vérification impossible pour le moment. Vérifiez votre connexion puis réessayez.' });
       } else if (pwaResult === 'current') {
         setUpdateMessage({ tone: 'info', text: 'TradeLab est à jour.' });
         showToast('TradeLab est à jour.', 'success');
@@ -380,6 +382,19 @@ export function SettingsPage({ section }: { section: string | null }) {
       }
     } finally {
       setCheckingUpdate(false);
+    }
+  };
+
+  const handlePwaRestart = async () => {
+    const result = await applyPwaUpdate();
+    if (result === 'up-to-date') {
+      setUpdateMessage({ tone: 'info', text: 'TradeLab est déjà à jour.' });
+      showToast('TradeLab est déjà à jour.', 'info');
+    } else if (result === 'error') {
+      setUpdateMessage({ tone: 'warning', text: 'Mise à jour impossible pour le moment. Réessayez.' });
+      showToast('Mise à jour impossible pour le moment. Réessayez.', 'error');
+    } else if (result === 'unsupported') {
+      setUpdateMessage({ tone: 'info', text: 'Vérification des mises à jour indisponible sur cet appareil.' });
     }
   };
 
@@ -652,7 +667,7 @@ export function SettingsPage({ section }: { section: string | null }) {
               </div>
             ) : (
               <Callout tone="success" title="TradeLab est installée">
-                L’application s’ouvre en plein écran, avec sa propre icône et ses raccourcis (Accueil, Marchés, Academy).
+                L’application s’ouvre en plein écran, avec sa propre icône et ses raccourcis (Accueil, Marchés, Academy, Journal).
               </Callout>
             )}
             <div className="field">
@@ -669,8 +684,14 @@ export function SettingsPage({ section }: { section: string | null }) {
                 Vérifier les mises à jour
               </Button>
               {pwa.needRefresh ? (
-                <Button variant="filled" icon={RefreshCw} onClick={() => void applyPwaUpdate()}>
-                  Redémarrer pour mettre à jour
+                <Button
+                  variant="filled"
+                  icon={RefreshCw}
+                  loading={pwa.applying}
+                  disabled={pwa.applying}
+                  onClick={() => void handlePwaRestart()}
+                >
+                  {pwa.applying ? 'Redémarrage…' : 'Redémarrer pour mettre à jour'}
                 </Button>
               ) : null}
             </div>

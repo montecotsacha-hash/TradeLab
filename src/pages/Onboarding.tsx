@@ -21,7 +21,7 @@ import {
 import type { AssetCategory, LearningGoalId, TradingLevel } from '../types';
 import { ASSET_CATEGORIES, CURRENCY_LABELS, SUPPORTED_CURRENCIES } from '../data/assets';
 import { DISCLAIMER_TEXT } from '../state/defaults';
-import { TOTAL_LESSONS } from '../data/courseMeta';
+import { TOTAL_AVAILABLE_LESSONS } from '../data/courseMeta';
 import { useApp } from '../state/AppContext';
 import { useAppReducedMotion } from '../services/motion';
 import { navigate } from '../router';
@@ -202,7 +202,7 @@ export function OnboardingPage() {
           Découvrez les marchés, suivez vos actifs favoris et progressez à votre rythme grâce à des leçons claires et un coach pédagogique.
         </motion.p>
         <motion.div className="onboarding__pillars" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.48 }}>
-          <span><GraduationCap size={17} aria-hidden /> {TOTAL_LESSONS} leçons</span>
+          <span><GraduationCap size={17} aria-hidden /> {TOTAL_AVAILABLE_LESSONS.toLocaleString('fr-FR')} leçons</span>
           <span><BarChart3 size={17} aria-hidden /> Marchés en direct</span>
           <span><ShieldCheck size={17} aria-hidden /> 100 % pédagogique</span>
         </motion.div>

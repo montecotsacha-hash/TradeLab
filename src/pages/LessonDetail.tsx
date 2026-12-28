@@ -18,12 +18,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Lesson } from '../types';
-import { LESSONS, getModule, getLesson } from '../data/course';
+import { LESSONS, TOTAL_LESSONS, getModule, getLesson } from '../data/course';
+import { parseInfiniteLessonId } from '../data/lessons/infinite';
 import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
 import { parseDecimalInput } from '../domain/decimal';
 import { formatNumberFr } from '../domain/format';
-import { getNextLessonAfter } from '../domain/academy';
+import { getNextLessonAfter, getPreviousLessonBefore } from '../domain/academy';
 import { navigate, lessonRoute, coachRoute } from '../router';
 import type { StreakAttemptOutcome } from '../domain/streak';
 import { haptic } from '../services/native';
@@ -110,7 +111,7 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
             <span className="empty-state__icon" aria-hidden><BookOpen size={26} /></span>
             <div className="empty-state__body">
               <h3 className="empty-state__title">Leçon introuvable</h3>
-              <p className="empty-state__desc">Cette leçon ne fait pas partie du parcours Academy.</p>
+              <p className="empty-state__desc">Cette leçon est introuvable ou n’existe plus.</p>
               <div className="empty-state__action">
                 <Button variant="tonal" icon={ArrowLeft} onClick={() => navigate('/academy')}>Retour à Academy</Button>
               </div>
@@ -122,8 +123,9 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
   }
 
   const module = getModule(lesson.moduleId);
-  const globalIndex = LESSONS.findIndex((item) => item.id === lesson.id);
-  const previous = globalIndex > 0 ? LESSONS[globalIndex - 1] : null;
+  const infiniteOrdinal = parseInfiniteLessonId(lesson.id);
+  const globalIndex = infiniteOrdinal === null ? LESSONS.findIndex((item) => item.id === lesson.id) : -1;
+  const previous = getPreviousLessonBefore(lesson.id);
   const nextLesson = getNextLessonAfter(lesson.id);
   const reduced = typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
   const progressPct = current.kind === 'done' ? 100 : Math.round((stepIndex / Math.max(1, steps.length - 1)) * 100);
@@ -199,7 +201,11 @@ export function LessonDetailPage({ lessonId }: { lessonId: string }) {
             <BookOpen size={30} />
           </span>
           <div className="duo-bubble">
-            <p className="duo-kicker">Unité {module?.order} · Leçon {globalIndex + 1} sur {LESSONS.length}</p>
+            <p className="duo-kicker">
+              {infiniteOrdinal !== null
+                ? `Entraînement illimité · Leçon ${infiniteOrdinal}`
+                : `Unité ${module?.order} · Leçon ${globalIndex + 1} sur ${TOTAL_LESSONS}`}
+            </p>
             <h1 className="duo-card__title duo-card__title--hero">{lesson.title}</h1>
             <p className="duo-intro__text">{lesson.intro}</p>
           </div>

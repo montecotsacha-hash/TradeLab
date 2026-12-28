@@ -493,24 +493,34 @@ export function AnimatedNumber({
   format,
   className,
   duration = 550,
+  animateOnMount = false,
+  from = 0,
 }: {
   value: number;
   format: (value: number) => string;
   className?: string;
   duration?: number;
+  /** Anime le premier affichage depuis `from` jusqu'à `value` (compteur qui démarre à l'ouverture). */
+  animateOnMount?: boolean;
+  from?: number;
 }) {
-  const [display, setDisplay] = useState(value);
+  const reducedMotion = useAppReducedMotion();
+  const startValue = animateOnMount && !reducedMotion ? from : value;
+  const [display, setDisplay] = useState(startValue);
   const [flash, setFlash] = useState<{ id: number; dir: 'up' | 'down' } | null>(null);
   const previousRef = useRef(value);
+  const firstRunRef = useRef(true);
   const frameRef = useRef<number | null>(null);
-  const reducedMotion = useAppReducedMotion();
 
   useEffect(() => {
-    const from = previousRef.current;
+    const firstRun = firstRunRef.current;
+    firstRunRef.current = false;
+    const previous = previousRef.current;
     const to = value;
+    const start = firstRun ? startValue : previous;
     previousRef.current = to;
-    if (Number.isFinite(from) && Number.isFinite(to) && from !== to) {
-      const dir = to > from ? 'up' : 'down';
+    if (!firstRun && Number.isFinite(previous) && Number.isFinite(to) && previous !== to) {
+      const dir = to > previous ? 'up' : 'down';
       setFlash((current) => ({ id: (current?.id ?? 0) + 1, dir }));
     }
     if (!Number.isFinite(to)) {
@@ -518,15 +528,16 @@ export function AnimatedNumber({
       return;
     }
     // Seule la préférence de TradeLab compte : « Complètes » anime même si l'appareil réduit les mouvements.
-    if (reducedMotion || duration <= 0 || from === to || !Number.isFinite(from)) {
+    if (reducedMotion || duration <= 0 || start === to || !Number.isFinite(start)) {
       setDisplay(to);
       return;
     }
-    const start = performance.now();
+    setDisplay(start);
+    const began = performance.now();
     const tick = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
+      const progress = Math.min(1, (now - began) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(from + (to - from) * eased);
+      setDisplay(start + (to - start) * eased);
       if (progress < 1) frameRef.current = requestAnimationFrame(tick);
       else setDisplay(to);
     };
@@ -534,7 +545,9 @@ export function AnimatedNumber({
     return () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
-  }, [value, duration, reducedMotion]);
+    // startValue ne doit relancer l'effet que lorsque le premier affichage change (préférence d'animation).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, duration, reducedMotion, startValue]);
 
   return (
     <span className={cx('num', 'animated-number', className)} aria-label={Number.isFinite(value) ? format(value) : undefined}>

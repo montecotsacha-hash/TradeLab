@@ -1,18 +1,19 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
-export type TabRouteName = 'home' | 'markets' | 'academy';
+export type TabRouteName = 'home' | 'markets' | 'academy' | 'journal';
 
 export type Route =
   | { name: 'home' }
   | { name: 'markets' }
   | { name: 'academy' }
+  | { name: 'journal' }
   | { name: 'asset'; id: string; from: TabRouteName | null }
   | { name: 'lesson'; id: string }
   | { name: 'coach'; lessonId: string | null; draft: string | null }
   | { name: 'settings'; section: string | null }
   | { name: 'not-found'; path: string };
 
-const TAB_NAMES: TabRouteName[] = ['home', 'markets', 'academy'];
+const TAB_NAMES: TabRouteName[] = ['home', 'markets', 'academy', 'journal'];
 
 function subscribe(callback: () => void): () => void {
   window.addEventListener('hashchange', callback);
@@ -44,8 +45,8 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 0) return { name: 'home' };
   const [first, second, third] = segments;
 
-  // Anciennes adresses du simulateur et du journal : retour à l'accueil.
-  if (first === 'simulator' || first === 'journal') return { name: 'home' };
+  // Anciennes adresses du simulateur : retour à l'accueil.
+  if (first === 'simulator') return { name: 'home' };
 
   if (segments.length === 1 && (TAB_NAMES as string[]).includes(first)) {
     return { name: first as TabRouteName } as Route;
@@ -100,6 +101,8 @@ export function routeTitle(route: Route): string {
       return 'Marchés';
     case 'academy':
       return 'Academy';
+    case 'journal':
+      return 'Journal';
     case 'asset':
       return 'Fiche actif';
     case 'lesson':

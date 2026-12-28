@@ -26,7 +26,7 @@ export function buildAppSharePayload(rawUrl: string): AppSharePayload {
   }
   return {
     title: 'TradeLab — Apprendre les marchés',
-    text: 'Découvre TradeLab : 150 leçons, le suivi des marchés et un coach pédagogique pour apprendre à lire les marchés et gérer le risque.',
+    text: 'Découvre TradeLab : plus de 1 000 leçons, le suivi des marchés et un coach pédagogique pour apprendre à lire les marchés et gérer le risque.',
     url: cleanUrl,
   };
 }

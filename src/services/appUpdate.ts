@@ -5,6 +5,7 @@ import {
   buildUpdateInfo,
   createAppUpdateStore,
   isNewerVersion,
+  pickLatestRelease,
   resolveInstalledVersion,
   shouldCheckUpdate,
   type ApkInstallStatus,
@@ -16,7 +17,7 @@ export type AppUpdateCheckResult = 'update' | 'current' | 'offline' | 'error' | 
 
 const REPO = 'montecotsacha-hash/TradeLab';
 const LATEST_RELEASE_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
-const RELEASES_URL = `https://api.github.com/repos/${REPO}/releases?per_page=1`;
+const RELEASES_URL = `https://api.github.com/repos/${REPO}/releases?per_page=5`;
 
 let store = createAppUpdateStore();
 let initStarted = false;
@@ -39,8 +40,10 @@ export function __resetAppUpdateForTests(): void {
 }
 
 async function fetchJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
+  // no-store : le WebView ou le navigateur ne doit jamais resservir une ancienne release en cache.
   const response = await fetchImpl(url, {
-    headers: { Accept: 'application/vnd.github+json' },
+    headers: { Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' },
+    cache: 'no-store',
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -48,13 +51,16 @@ async function fetchJson(url: string, fetchImpl: typeof fetch): Promise<unknown>
 
 export async function fetchLatestRelease(fetchImpl: typeof fetch = fetch): Promise<GitHubRelease> {
   try {
-    return (await fetchJson(LATEST_RELEASE_URL, fetchImpl)) as GitHubRelease;
-  } catch (first) {
+    const latest = (await fetchJson(LATEST_RELEASE_URL, fetchImpl)) as GitHubRelease;
+    const picked = pickLatestRelease([latest]);
+    if (picked) return picked;
+  } catch {
     // Si « latest » échoue (release sans tag stable, limite…), on lit la liste des releases.
-    const list = await fetchJson(RELEASES_URL, fetchImpl);
-    if (Array.isArray(list) && list.length > 0) return list[0] as GitHubRelease;
-    throw first;
   }
+  const list = await fetchJson(RELEASES_URL, fetchImpl);
+  const picked = pickLatestRelease(list as GitHubRelease[]);
+  if (picked) return picked;
+  throw new Error('Aucune release stable disponible.');
 }
 
 /** Version installée : versionName de l'APK sur Android, version du bundle sur le web. */
@@ -70,8 +76,9 @@ export async function checkForAppUpdate(
   store.markChecking();
   try {
     const release = await fetchLatestRelease();
-    store.setCheckedAt(Date.now());
     const info = buildUpdateInfo(release);
+    if (!/^\d+(?:\.\d+)*/.test(info.version)) throw new Error('Version de release illisible.');
+    store.setCheckedAt(Date.now());
     if (isNewerVersion(info.version, currentVersion)) {
       store.markAvailable(info);
       return 'update';
@@ -79,6 +86,7 @@ export async function checkForAppUpdate(
     store.markUpToDate();
     return 'current';
   } catch {
+    // Échec : la vérification n'est pas datée, pour réessayer au retour du réseau.
     store.markError('Vérification impossible.');
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
     return 'error';
@@ -169,7 +177,10 @@ export function initAppUpdate(): void {
     if (document.visibilityState === 'visible') autoCheck();
   });
   window.addEventListener('tradelab:update', handleNativeUpdateEvent);
-  window.addEventListener('online', () => autoCheck());
+  // Retour du réseau : on revérifie tout de suite, sans attendre le délai habituel.
+  window.addEventListener('online', () => {
+    void checkForAppUpdate({ silent: true });
+  });
   window.setInterval(() => {
     if (document.visibilityState === 'visible') autoCheck();
   }, Math.min(APP_UPDATE_CHECK_INTERVAL_MS, 10 * 60 * 1000));

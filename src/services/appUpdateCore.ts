@@ -15,6 +15,8 @@ export interface GitHubRelease {
   body?: string | null;
   published_at?: string | null;
   html_url?: string | null;
+  draft?: boolean;
+  prerelease?: boolean;
   assets?: GitHubReleaseAsset[];
 }
 
@@ -114,6 +116,19 @@ export function buildUpdateInfo(release: GitHubRelease): AppUpdateInfo {
     apkUrl: apk?.browser_download_url ?? null,
     downloadUrl,
   };
+}
+
+/** Choisit la première release stable (ni brouillon, ni pré-release) avec un tag lisible. */
+export function pickLatestRelease(releases: GitHubRelease[] | null | undefined): GitHubRelease | null {
+  if (!Array.isArray(releases)) return null;
+  for (const release of releases) {
+    if (!release || typeof release.tag_name !== 'string') continue;
+    if (release.draft === true || release.prerelease === true) continue;
+    const version = normalizeVersionTag(release.tag_name);
+    if (!/^\d+(?:\.\d+)*/.test(version)) continue;
+    return release;
+  }
+  return null;
 }
 
 /** Espace les vérifications automatiques de release. */

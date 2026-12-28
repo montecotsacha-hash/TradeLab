@@ -1521,6 +1521,12 @@ export const LESSON_IDS_BY_MODULE: Record<string, string[]> = {
 
 export const TOTAL_LESSONS = LESSONS_META.length;
 
+/** Leçons générées disponibles d'emblée dans l'entraînement illimité (sans plafond). */
+export const INFINITE_LESSON_COUNT = 1000;
+
+/** Total minimal de leçons accessibles : parcours guidé + entraînement illimité. */
+export const TOTAL_AVAILABLE_LESSONS = TOTAL_LESSONS + INFINITE_LESSON_COUNT;
+
 export function getModuleLessonsMeta(moduleId: string): LessonMeta[] {
   return LESSONS_META.filter((lesson) => lesson.moduleId === moduleId);
 }
@@ -1670,6 +1676,6 @@ export const COURSE_BADGES: BadgeDefinition[] = [
     title: "Parcours terminé",
     description: "Terminer les 150 leçons du parcours complet.",
     icon: "trophy",
-    earned: (completed) => completed.length >= TOTAL_LESSONS,
+    earned: (completed) => LESSONS_META.every((lesson) => completed.includes(lesson.id)),
   },
 ];

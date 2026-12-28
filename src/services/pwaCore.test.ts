@@ -7,7 +7,13 @@ describe('État de mise à jour PWA', () => {
     const listener = vi.fn();
     const unsubscribe = store.subscribe(listener);
 
-    expect(store.getSnapshot()).toEqual({ registered: false, needRefresh: false, offlineReady: false, lastCheckedAt: null });
+    expect(store.getSnapshot()).toEqual({
+      registered: false,
+      needRefresh: false,
+      offlineReady: false,
+      lastCheckedAt: null,
+      applying: false,
+    });
     store.markRegistered();
     expect(store.getSnapshot().registered).toBe(true);
     store.markOfflineReady();
@@ -29,6 +35,25 @@ describe('État de mise à jour PWA', () => {
     unsubscribe();
     store.setCheckedAt(5678);
     expect(listener).toHaveBeenCalledTimes(5);
+  });
+
+  it('retire le bandeau et suit l’activation en cours', () => {
+    const store = createPwaStore({ needRefresh: true });
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.setApplying(true);
+    expect(store.getSnapshot().applying).toBe(true);
+    store.setApplying(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    store.clearNeedRefresh();
+    expect(store.getSnapshot().needRefresh).toBe(false);
+    // Un nouvel événement « en attente » après nettoyage réaffiche bien le bandeau.
+    store.markNeedRefresh();
+    expect(store.getSnapshot().needRefresh).toBe(true);
+    store.setApplying(false);
+    expect(store.getSnapshot().applying).toBe(false);
   });
 
   it('espace les vérifications automatiques de mise à jour', () => {

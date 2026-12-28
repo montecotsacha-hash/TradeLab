@@ -5,6 +5,8 @@ export interface PwaState {
   needRefresh: boolean;
   offlineReady: boolean;
   lastCheckedAt: number | null;
+  /** Vrai pendant l'activation de la nouvelle version (bouton « Redémarrer » désactivé). */
+  applying: boolean;
 }
 
 export const PWA_UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
@@ -15,6 +17,7 @@ export function createPwaStore(initial?: Partial<PwaState>) {
     needRefresh: false,
     offlineReady: false,
     lastCheckedAt: null,
+    applying: false,
     ...initial,
   };
   const listeners = new Set<() => void>();
@@ -37,9 +40,11 @@ export function createPwaStore(initial?: Partial<PwaState>) {
     },
     markRegistered: () => update({ registered: true }),
     markNeedRefresh: () => update({ needRefresh: true }),
+    clearNeedRefresh: () => update({ needRefresh: false }),
     markOfflineReady: () => update({ offlineReady: true }),
     consumeOfflineReady: () => update({ offlineReady: false }),
     setCheckedAt: (now: number) => update({ lastCheckedAt: now }),
+    setApplying: (applying: boolean) => update({ applying }),
   };
 }
 

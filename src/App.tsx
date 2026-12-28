@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Home,
   MessageCircle,
+  NotebookPen,
   RefreshCw,
   Settings,
   type LucideIcon,
@@ -41,6 +42,7 @@ import { Avatar, Button, EmptyState, IconButton, SnackbarHost, cx } from './comp
 const MarketsPage = lazy(() => import('./pages/Markets').then((module) => ({ default: module.MarketsPage })));
 const AssetDetailPage = lazy(() => import('./pages/AssetDetail').then((module) => ({ default: module.AssetDetailPage })));
 const AcademyPage = lazy(() => import('./pages/Academy').then((module) => ({ default: module.AcademyPage })));
+const JournalPage = lazy(() => import('./pages/Journal').then((module) => ({ default: module.JournalPage })));
 const LessonDetailPage = lazy(() => import('./pages/LessonDetail').then((module) => ({ default: module.LessonDetailPage })));
 const CoachPage = lazy(() => import('./pages/Coach').then((module) => ({ default: module.CoachPage })));
 const SettingsPage = lazy(() => import('./pages/Settings').then((module) => ({ default: module.SettingsPage })));
@@ -145,6 +147,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'home', label: 'Accueil', icon: Home },
   { id: 'markets', label: 'Marchés', icon: BarChart3 },
   { id: 'academy', label: 'Academy', icon: GraduationCap },
+  { id: 'journal', label: 'Journal', icon: NotebookPen },
 ];
 
 function activeTabForRoute(route: Route): TabRouteName | null {
@@ -408,6 +411,7 @@ function AppShell() {
                     {tab === 'home' ? <HomePage /> : null}
                     {tab === 'markets' ? <MarketsPage /> : null}
                     {tab === 'academy' ? <AcademyPage /> : null}
+                    {tab === 'journal' ? <JournalPage /> : null}
                   </Suspense>
                 </div>
               </Activity>

@@ -743,7 +743,7 @@ button.chip:active {
   left: 0;
   right: 0;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  width: min(420px, calc(100% - 24px));
+  width: min(468px, calc(100% - 24px));
   height: auto;
   margin: 0 auto;
   padding: 6px 8px;

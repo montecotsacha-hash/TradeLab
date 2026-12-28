@@ -14,6 +14,7 @@ import { CURRICULUM_7_LESSONS } from './lessons/curriculum7';
 import { CURRICULUM_8_LESSONS } from './lessons/curriculum8';
 import { CURRICULUM_9_LESSONS } from './lessons/curriculum9';
 import { COURSE_BADGES, COURSE_MODULES, TOTAL_LESSONS } from './courseMeta';
+import { INFINITE_MODULE, buildInfiniteLesson, parseInfiniteLessonId } from './lessons/infinite';
 
 // Les modules et badges viennent des métadonnées légères (courseMeta.ts) ;
 // ce fichier ajoute le contenu complet des leçons, chargé uniquement par Academy/LessonDetail/Coach.
@@ -39,13 +40,19 @@ export const LESSONS: Lesson[] = [
 export const LESSON_MAP: Record<string, Lesson> = Object.fromEntries(LESSONS.map((lesson) => [lesson.id, lesson]));
 
 export function getLesson(lessonId: string): Lesson | undefined {
-  return LESSON_MAP[lessonId];
+  const core = LESSON_MAP[lessonId];
+  if (core) return core;
+  // Leçons de l'entraînement illimité : générées à la demande, sans limite de nombre.
+  const ordinal = parseInfiniteLessonId(lessonId);
+  return ordinal === null ? undefined : buildInfiniteLesson(ordinal);
 }
+
 
 export function getModuleLessons(moduleId: string): Lesson[] {
   return LESSONS.filter((lesson) => lesson.moduleId === moduleId);
 }
 
 export function getModule(moduleId: string) {
+  if (moduleId === INFINITE_MODULE.id) return INFINITE_MODULE;
   return COURSE_MODULES.find((module) => module.id === moduleId);
 }

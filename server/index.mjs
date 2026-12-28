@@ -68,9 +68,19 @@ async function serveStatic(pathname, res, method) {
 
   const ext = path.extname(filePath).toLowerCase();
   const isHtml = ext === '.html';
+  const isEntryFile =
+    isHtml ||
+    filePath.endsWith('sw.js') ||
+    filePath.endsWith('manifest.webmanifest') ||
+    filePath.endsWith('offline.html');
+  const isHashedAsset = relative.startsWith('/assets/');
   const headers = {
     'Content-Type': MIME[ext] ?? 'application/octet-stream',
-    'Cache-Control': isHtml || filePath.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600',
+    'Cache-Control': isEntryFile
+      ? 'no-cache'
+      : isHashedAsset
+        ? 'public, max-age=31536000, immutable'
+        : 'public, max-age=3600',
   };
   res.writeHead(200, headers);
   if (method === 'HEAD') {

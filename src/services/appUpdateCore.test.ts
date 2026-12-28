@@ -8,6 +8,7 @@ import {
   isNewerVersion,
   normalizeVersionTag,
   parseVersionParts,
+  pickLatestRelease,
   resolveInstalledVersion,
   shouldCheckUpdate,
 } from './appUpdateCore';
@@ -50,6 +51,18 @@ describe('Détection de nouvelle version TradeLab', () => {
     expect(info.version).toBe('1.6.0');
     expect(info.apkUrl).toBe('https://example.com/app.apk');
     expect(info.notes).toBe('notes');
+  });
+
+  it('ignore les brouillons et les pré-releases dans la liste des releases', () => {
+    expect(pickLatestRelease(null)).toBeNull();
+    expect(pickLatestRelease([{ tag_name: '' }, { tag_name: 'nightly' }])).toBeNull();
+    const picked = pickLatestRelease([
+      { tag_name: 'v2.2.0', draft: true },
+      { tag_name: 'v2.2.0-beta.1', prerelease: true },
+      { tag_name: 'v2.1.2' },
+      { tag_name: 'v2.1.1' },
+    ]);
+    expect(picked?.tag_name).toBe('v2.1.2');
   });
 
   it('espace les vérifications et met à jour l’état', () => {

@@ -1,15 +1,20 @@
-import { memo, useMemo, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { motion } from 'motion/react';
 import {
   Activity,
   BookOpen,
   Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
   Compass,
   Flame,
   GraduationCap,
+  Infinity as InfinityIcon,
   Lock,
   MessageCircle,
   Play,
+  Plus,
   Scale,
   ShieldCheck,
   Sprout,
@@ -18,8 +23,10 @@ import {
   Zap,
 } from 'lucide-react';
 import type { BadgeDefinition } from '../types';
-import { COURSE_BADGES, COURSE_MODULES, LESSONS_META, getModuleLessonsMeta, type LessonMeta } from '../data/courseMeta';
+import { COURSE_BADGES, COURSE_MODULES, INFINITE_LESSON_COUNT, LESSONS_META, getModuleLessonsMeta, type LessonMeta } from '../data/courseMeta';
+import { INFINITE_MODULE_ID, getInfiniteLessonsMeta, parseInfiniteLessonId } from '../data/lessons/infinite';
 import { useApp } from '../state/AppContext';
+import { formatNumberFr } from '../domain/format';
 import {
   computeBadges,
   getModuleProgress,
@@ -42,6 +49,9 @@ const BADGE_ICONS: Record<BadgeDefinition['icon'], typeof Sprout> = {
 // Positions horizontales (en %) des nœuds pour un parcours en zigzag.
 const NODE_X = [50, 74, 50, 26, 50];
 const ROW_HEIGHT = 136;
+/** Leçons de l'entraînement illimité affichées d'abord, puis ajoutées à chaque chargement. */
+const INFINITE_INITIAL = 24;
+const INFINITE_STEP = 96;
 const PATH_TOP = 52;
 const FIRST_Y = 52;
 
@@ -116,8 +126,31 @@ const LessonNode = memo(function LessonNode({
 export function AcademyPage() {
   const { data } = useApp();
   const progress = data.lessonProgress;
-  const overall = useMemo(() => getOverallProgress(progress), [progress]);
+  const [visibleCount, setVisibleCount] = useState(INFINITE_INITIAL);
+  // Les leçons générées déjà terminées (même au-delà de 1000) restent toujours accessibles.
+  const highestCompletedOrdinal = useMemo(() => {
+    let highest = 0;
+    for (const record of Object.values(progress)) {
+      if (!record?.completed) continue;
+      const ordinal = parseInfiniteLessonId(record.lessonId || record.id);
+      if (ordinal !== null && ordinal > highest) highest = ordinal;
+    }
+    return highest;
+  }, [progress]);
+  useEffect(() => {
+    if (highestCompletedOrdinal > visibleCount) {
+      setVisibleCount(Math.ceil(highestCompletedOrdinal / INFINITE_STEP) * INFINITE_STEP);
+    }
+  }, [highestCompletedOrdinal, visibleCount]);
+  // La bibliothèque grandit sans limite : chaque « Charger plus » augmente aussi le total.
+  const libraryCount = Math.max(INFINITE_LESSON_COUNT, visibleCount);
+  const overall = useMemo(() => getOverallProgress(progress, libraryCount), [progress, libraryCount]);
   const nextLesson = useMemo(() => getNextLesson(progress), [progress]);
+  const libraryLessons = useMemo(() => getInfiniteLessonsMeta(visibleCount), [visibleCount]);
+  const libraryProgress = useMemo(
+    () => getModuleProgress(INFINITE_MODULE_ID, progress, libraryCount),
+    [progress, libraryCount],
+  );
   const streak = useMemo(() => getStreakSummary(data.streak), [data.streak]);
   const streakWeek = useMemo(() => getStreakWeek(data.streak), [data.streak]);
   const badges = useMemo(() => computeBadges(progress), [progress]);
@@ -220,7 +253,7 @@ export function AcademyPage() {
 
         <div className="duo-overall">
           <div className="row between small">
-            <span>Progression du parcours · {overall.total} leçons en {COURSE_MODULES.length} unités</span>
+            <span>Progression · {formatNumberFr(overall.total, 0)} leçons disponibles (parcours guidé + entraînement illimité)</span>
             <strong className="num">{overall.pct} %</strong>
           </div>
           <Progress value={overall.pct} label="Progression globale de la formation" />
@@ -323,6 +356,65 @@ export function AcademyPage() {
             </section>
           );
         })}
+      </section>
+
+      {/* Entraînement illimité : leçons générées à la demande, sans limite */}
+      <section className="duo-unit duo-infinite" aria-labelledby="infinite-title">
+        <header className="duo-unit__header">
+          <div className="duo-unit__head-text">
+            <span className="duo-unit__badge">
+              <InfinityIcon size={12} aria-hidden /> Unité ∞ · {formatNumberFr(libraryCount, 0)} leçons
+            </span>
+            <h2 className="duo-unit__title" id="infinite-title">Entraînement illimité</h2>
+            <p className="duo-unit__desc">
+              Des leçons et ateliers chiffrés générés à la demande, avec correction immédiate. La bibliothèque s’agrandit sans limite : charge-en autant que tu veux.
+            </p>
+          </div>
+          <div className="duo-unit__meta">
+            <span className="duo-unit__count num">
+              {formatNumberFr(libraryProgress.completed, 0)}/{formatNumberFr(libraryProgress.total, 0)}
+            </span>
+          </div>
+        </header>
+        <div className="duo-unit__body">
+          <ul className="infinite-grid">
+            {libraryLessons.map((lesson) => {
+              const record = progress[lesson.id];
+              const completed = Boolean(record?.completed);
+              const started = Boolean(record) && !completed;
+              return (
+                <li key={lesson.id}>
+                  <button
+                    type="button"
+                    className={cx('infinite-card', completed && 'is-done', started && 'is-started')}
+                    onClick={() => navigate(lessonRoute(lesson.id))}
+                  >
+                    <span className="infinite-card__icon" aria-hidden>
+                      {completed ? <CheckCircle2 size={20} /> : <BookOpen size={20} />}
+                    </span>
+                    <span className="infinite-card__body">
+                      <strong className="infinite-card__title">{lesson.title}</strong>
+                      <span className="infinite-card__desc">{lesson.shortDescription}</span>
+                      <span className="infinite-card__meta">
+                        <Clock size={12} aria-hidden /> {lesson.durationMinutes} min
+                        {completed ? ` · validée · ${record?.score ?? 0} %` : started ? ' · en cours' : ''}
+                      </span>
+                    </span>
+                    <ChevronRight size={18} className="infinite-card__chevron" aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="infinite-more">
+            <button type="button" className="duo-secondary" onClick={() => setVisibleCount((count) => count + INFINITE_STEP)}>
+              <Plus size={17} aria-hidden /> Charger plus de leçons
+            </button>
+            <span className="muted small">
+              {formatNumberFr(visibleCount, 0)} leçons affichées sur {formatNumberFr(libraryCount, 0)} — il y en a toujours plus.
+            </span>
+          </div>
+        </div>
       </section>
 
       {/* TradeCoach */}

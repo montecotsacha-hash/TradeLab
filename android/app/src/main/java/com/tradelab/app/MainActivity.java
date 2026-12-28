@@ -45,11 +45,15 @@ public class MainActivity extends BridgeActivity {
     private static final String PREFS_NAME = "tradelab_native";
     private static final String PREF_PENDING_DOWNLOAD_ID = "pending_download_id";
     private static final String PREF_PENDING_APK_PATH = "pending_apk_path";
+    private static final String PREF_READY_APK_PATH = "ready_apk_path";
     private static final String PREF_LAST_VERSION_CODE = "last_version_code";
 
     private long pendingDownloadId = -1L;
     private File pendingApkFile = null;
+    /** APK téléchargé et vérifié, prêt à être installé (conservé entre deux lancements). */
     private File readyApkFile = null;
+    /** Ouvre l'installateur au prochain retour au premier plan (une seule fois). */
+    private boolean autoInstallReadyOnResume = false;
     private boolean activityResumed = false;
     private boolean installerLaunched = false;
     private long installerLaunchVersionCode = -1L;
@@ -68,7 +72,7 @@ public class MainActivity extends BridgeActivity {
             getBridge().getWebView().addJavascriptInterface(new NativeBridge(), "TradeLabNative");
         }
         clearOldWebCachesAfterUpdate();
-        restorePendingDownload();
+        restoreUpdateState();
         registerDownloadReceiver();
     }
 
@@ -76,19 +80,23 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         activityResumed = true;
-        // Un APK a été téléchargé (ou attendait la permission) : l'installateur est
-        // ouvert maintenant que l'application est au premier plan.
-        if (readyApkFile != null) {
-            if (canInstallPackages()) {
-                File apkFile = readyApkFile;
-                readyApkFile = null;
-                installApk(apkFile);
+
+        // 1. Retour de l'installateur système : on remet l'interface à jour sans rouvrir
+        //    l'installateur (sinon l'utilisateur qui annule serait bloqué en boucle).
+        if (installerLaunched) {
+            installerLaunched = false;
+            autoInstallReadyOnResume = false;
+            ensureReadyApk();
+            if (currentVersionCode() > installerLaunchVersionCode) {
+                clearReadyApk();
+                emitUpdateStatus("up_to_date", "");
             } else {
-                emitUpdateStatus("permission_required", "Autorisez l’installation depuis TradeLab, puis revenez dans l’application.");
+                // Retour de l'installateur sans mise à jour appliquée : le bouton redevient actif.
+                emitUpdateStatus("idle", "");
             }
-            return;
         }
-        // L'utilisateur revient des réglages « Installer des applications inconnues ».
+
+        // 2. Retour des réglages « Installer des applications inconnues » : le téléchargement reprend.
         if (pendingPermissionUrl != null) {
             String url = pendingPermissionUrl;
             String name = pendingPermissionName;
@@ -101,15 +109,20 @@ public class MainActivity extends BridgeActivity {
             }
             return;
         }
-        if (installerLaunched) {
-            installerLaunched = false;
-            if (currentVersionCode() > installerLaunchVersionCode) {
-                emitUpdateStatus("up_to_date", "");
-            } else {
-                // Retour de l'installateur sans mise à jour appliquée : le bouton redevient actif.
-                emitUpdateStatus("idle", "");
+
+        // 3. Un APK vérifié attend (téléchargement terminé en arrière-plan ou permission
+        //    accordée) : l'installateur s'ouvre au retour dans l'application, une seule fois.
+        if (readyApkFile != null && autoInstallReadyOnResume) {
+            autoInstallReadyOnResume = false;
+            if (ensureReadyApk()) {
+                if (canInstallPackages()) {
+                    installApk(readyApkFile);
+                    return;
+                }
+                emitUpdateStatus("permission_required", "Autorisez l’installation depuis TradeLab, puis touchez « Mettre à jour ».");
             }
         }
+
         resumePendingDownloadIfNeeded();
     }
 
@@ -207,30 +220,14 @@ public class MainActivity extends BridgeActivity {
                 // éventuels restes de l'ancienne version web (sans toucher à IndexedDB).
                 WebView webView = getBridge() != null ? getBridge().getWebView() : null;
                 if (webView != null) {
+                    // Le cache HTTP de la WebView est vidé ici ; les restes de service worker
+                    // et de caches PWA sont nettoyés côté web, une seule fois par session.
                     webView.clearCache(true);
-                    webView.postDelayed(() -> cleanupLegacyWebCaches(webView), 1200L);
                 }
                 prefs.edit().putLong(PREF_LAST_VERSION_CODE, currentCode).apply();
             }
         } catch (Exception ignored) {
             // Nettoyage facultatif : ne bloque jamais le démarrage.
-        }
-    }
-
-    private void cleanupLegacyWebCaches(WebView webView) {
-        String js =
-            "(function(){try{if(!('serviceWorker' in navigator))return;"
-                + "navigator.serviceWorker.getRegistrations().then(function(rs){"
-                + "var had=rs.length>0||!!navigator.serviceWorker.controller;"
-                + "return Promise.all(rs.map(function(r){return r.unregister();})).then(function(){"
-                + "if(!('caches' in window))return null;"
-                + "return caches.keys().then(function(keys){return Promise.all(keys.map(function(k){return caches.delete(k);}));});"
-                + "}).then(function(){if(had){location.reload();}});"
-                + "}).catch(function(){});}catch(e){}})();";
-        try {
-            webView.evaluateJavascript(js, null);
-        } catch (Exception ignored) {
-            // Page en cours de chargement.
         }
     }
 
@@ -285,7 +282,8 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void restorePendingDownload() {
+    /** Restaure le téléchargement en cours et l'APK prêt à installer après un redémarrage. */
+    private void restoreUpdateState() {
         try {
             SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
             long savedId = prefs.getLong(PREF_PENDING_DOWNLOAD_ID, -1L);
@@ -294,9 +292,62 @@ public class MainActivity extends BridgeActivity {
                 pendingDownloadId = savedId;
                 pendingApkFile = new File(savedPath);
             }
+            String savedReadyPath = prefs.getString(PREF_READY_APK_PATH, null);
+            if (savedReadyPath != null) {
+                File savedReady = new File(savedReadyPath);
+                if (savedReady.exists() && savedReady.length() > 0L) {
+                    readyApkFile = savedReady;
+                } else {
+                    prefs.edit().remove(PREF_READY_APK_PATH).apply();
+                }
+            }
+        } catch (Exception ignored) {
+            // Préférences indisponibles : l'état reste en mémoire pour la session.
+        }
+    }
+
+    /** Mémorise l'APK vérifié pour ne pas le perdre si le processus est recréé. */
+    private void rememberReadyApk(File apkFile) {
+        readyApkFile = apkFile;
+        try {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putString(PREF_READY_APK_PATH, apkFile.getAbsolutePath())
+                .apply();
+        } catch (Exception ignored) {
+            // Préférences indisponibles : le fichier reste prêt en mémoire.
+        }
+    }
+
+    private void clearReadyApk() {
+        readyApkFile = null;
+        autoInstallReadyOnResume = false;
+        try {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .remove(PREF_READY_APK_PATH)
+                .apply();
         } catch (Exception ignored) {
             // Préférences indisponibles.
         }
+    }
+
+    /** Vérifie que le fichier prêt existe toujours et qu'il s'agit d'une version plus récente. */
+    private boolean ensureReadyApk() {
+        File file = readyApkFile;
+        if (file == null) return false;
+        if (!file.exists() || file.length() == 0L) {
+            clearReadyApk();
+            return false;
+        }
+        PackageInfo archive = archivePackageInfo(file);
+        if (archive == null || archive.packageName == null || !getPackageName().equals(archive.packageName)) {
+            clearReadyApk();
+            return false;
+        }
+        if (PackageInfoCompat.getLongVersionCode(archive) <= currentVersionCode()) {
+            clearReadyApk();
+            return false;
+        }
+        return true;
     }
 
     private void registerDownloadReceiver() {
@@ -370,14 +421,25 @@ public class MainActivity extends BridgeActivity {
             }
             if (readyApkFile != null) {
                 // APK déjà téléchargé et vérifié : on l'installe sans le retélécharger.
-                File existing = readyApkFile;
-                readyApkFile = null;
-                installApk(existing);
-                return;
+                if (ensureReadyApk()) {
+                    installApk(readyApkFile);
+                    return;
+                }
             }
             if (pendingDownloadId != -1L) {
-                emitUpdateStatus("downloading", "Téléchargement de la mise à jour…");
-                return;
+                int status = queryDownloadStatus(pendingDownloadId);
+                if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED || status == DownloadManager.STATUS_PENDING) {
+                    emitUpdateStatus("downloading", "Téléchargement de la mise à jour…");
+                    return;
+                }
+                if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                    handleDownloadFinished(pendingDownloadId);
+                    return;
+                }
+                // Téléchargement précédent échoué ou disparu : on repart de zéro.
+                pendingDownloadId = -1L;
+                pendingApkFile = null;
+                clearRememberedDownload();
             }
             String safeName = (filename == null || filename.trim().isEmpty())
                 ? "tradelab-update.apk"
@@ -410,7 +472,7 @@ public class MainActivity extends BridgeActivity {
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             request.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, safeName);
             pendingApkFile = apkFile;
-            readyApkFile = null;
+            clearReadyApk();
             pendingDownloadId = manager.enqueue(request);
             rememberPendingDownload();
             emitUpdateStatus("downloading", "Téléchargement de la mise à jour…");
@@ -423,10 +485,11 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void handleDownloadFinished(long downloadId) {
-        clearRememberedDownload();
         int status = queryDownloadStatus(downloadId);
         File apkFile = pendingApkFile;
+        pendingDownloadId = -1L;
         pendingApkFile = null;
+        clearRememberedDownload();
         if (status != DownloadManager.STATUS_SUCCESSFUL || apkFile == null || !apkFile.exists() || apkFile.length() == 0L) {
             emitUpdateStatus("failed", "Le téléchargement de la mise à jour a échoué. Réessayez.");
             return;
@@ -441,21 +504,24 @@ public class MainActivity extends BridgeActivity {
             emitUpdateStatus("up_to_date", "TradeLab est déjà à jour.");
             return;
         }
-        readyApkFile = apkFile;
+        rememberReadyApk(apkFile);
         if (activityResumed) {
-            File file = readyApkFile;
-            readyApkFile = null;
-            installApk(file);
+            installApk(apkFile);
+        } else {
+            // L'installateur s'ouvrira au retour dans l'application.
+            autoInstallReadyOnResume = true;
         }
     }
 
     private void installApk(File apkFile) {
         if (apkFile == null || !apkFile.exists() || apkFile.length() == 0L) {
+            clearReadyApk();
             emitUpdateStatus("failed", "Le fichier de mise à jour est introuvable. Réessayez.");
             return;
         }
         if (!canInstallPackages()) {
-            readyApkFile = apkFile;
+            rememberReadyApk(apkFile);
+            autoInstallReadyOnResume = true;
             emitUpdateStatus("permission_required", "Autorisez l’installation depuis TradeLab, puis réessayez.");
             openInstallPermissionSettings();
             return;
@@ -468,9 +534,11 @@ public class MainActivity extends BridgeActivity {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             installerLaunchVersionCode = currentVersionCode();
             installerLaunched = true;
+            autoInstallReadyOnResume = false;
             emitUpdateStatus("installing", "Installation de la mise à jour…");
             startActivity(intent);
         } catch (Exception error) {
+            installerLaunched = false;
             emitUpdateStatus("failed", "Impossible d’ouvrir l’installateur Android. Réessayez.");
         }
     }
@@ -529,11 +597,15 @@ public class MainActivity extends BridgeActivity {
         public String downloadAndInstallApk(String url, String filename) {
             if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return "error";
             if (!canInstallPackages()) {
-                if (readyApkFile == null) {
-                    pendingPermissionUrl = url;
-                    pendingPermissionName = filename;
-                }
-                runOnUiThread(MainActivity.this::openInstallPermissionSettings);
+                runOnUiThread(() -> {
+                    if (readyApkFile != null) {
+                        autoInstallReadyOnResume = true;
+                    } else {
+                        pendingPermissionUrl = url;
+                        pendingPermissionName = filename;
+                    }
+                    openInstallPermissionSettings();
+                });
                 return "permission_required";
             }
             runOnUiThread(() -> startApkDownload(url, filename));

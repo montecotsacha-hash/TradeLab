@@ -1,4 +1,3 @@
-import { registerSW } from 'virtual:pwa-register';
 import { isNativeApp } from './native';
 import { createPwaStore, PWA_UPDATE_CHECK_INTERVAL_MS, shouldAutoCheck, type PwaState } from './pwaCore';
 
@@ -7,21 +6,30 @@ import { createPwaStore, PWA_UPDATE_CHECK_INTERVAL_MS, shouldAutoCheck, type Pwa
  * version en attente, activation à la demande (« Redémarrer ») et préparation hors ligne.
  *
  * Le service worker fonctionne en mode « prompt » : une nouvelle version reste en
- * attente tant que l'utilisateur ne l'a pas appliquée. `checkForUpdate` ne signale
- * donc une mise à jour que lorsqu'un worker est réellement en attente, et
- * `applyPwaUpdate` attend le changement de contrôleur avant de recharger pour
- * garantir que la nouvelle version est bien servie.
+ * attente tant que l'utilisateur ne l'a pas appliquée. Une seule source de vérité :
+ * `registration.waiting`. Le bandeau n'est affiché que si un worker attend réellement,
+ * et il est retiré dès qu'une vérification prouve qu'aucun worker n'attend.
+ *
+ * Un seul propriétaire du rechargement : Workbox ne recharge pas de son côté
+ * (`onNeedReload` neutre) ; `applyPwaUpdate` recharge uniquement après un vrai
+ * changement de contrôleur, jamais sur un échec ou un délai dépassé.
  *
  * Dans l'application Android, le service worker est désactivé : l'APK embarque déjà
  * l'application et se met à jour via l'installateur système.
  */
 
-export type PwaCheckResult = 'update' | 'current' | 'offline' | 'unsupported';
+export type PwaCheckResult = 'update' | 'current' | 'offline' | 'error' | 'unsupported';
+export type PwaApplyResult = 'reloading' | 'up-to-date' | 'error' | 'unsupported';
+
+const WORKER_STATE_TIMEOUT_MS = 20_000;
+const WAITING_POLL_TIMEOUT_MS = 2_000;
+const CONTROLLER_TIMEOUT_MS = 5_000;
 
 let store = createPwaStore();
 let registration: ServiceWorkerRegistration | null = null;
 let initStarted = false;
-let updateApplied = false;
+/** Envoie SKIP_WAITING au worker en attente via l'API officielle de vite-plugin-pwa. */
+let requestSkipWaiting: (() => void) | null = null;
 
 export function subscribePwa(listener: () => void): () => void {
   return store.subscribe(listener);
@@ -73,43 +81,57 @@ export function initPwa(): void {
   }
   if (!('serviceWorker' in navigator)) return;
 
-  try {
-    registerSW({
-      immediate: true,
-      onNeedRefresh() {
-        store.markNeedRefresh();
-      },
-      onOfflineReady() {
-        store.markOfflineReady();
-      },
-      onRegisteredSW(_swUrl, swRegistration) {
-        registration = swRegistration ?? null;
-        store.markRegistered();
-      },
-      onRegisterError() {
-        // Le site reste utilisable en ligne ; aucune erreur bloquante à afficher.
-      },
+  // Import différé : le module virtuel n'est chargé que dans le navigateur.
+  void import('virtual:pwa-register')
+    .then(({ registerSW }) => {
+      const updateServiceWorker = registerSW({
+        immediate: true,
+        onNeedRefresh() {
+          store.markNeedRefresh();
+        },
+        onOfflineReady() {
+          store.markOfflineReady();
+        },
+        onRegisteredSW(_swUrl, swRegistration) {
+          registration = swRegistration ?? null;
+          store.markRegistered();
+        },
+        onRegisterError() {
+          // Le site reste utilisable en ligne ; aucune erreur bloquante à afficher.
+        },
+        // Workbox ne recharge pas lui-même : applyPwaUpdate pilote le rechargement.
+        onNeedReload() {},
+      });
+      requestSkipWaiting = () => {
+        void updateServiceWorker(true);
+      };
+    })
+    .catch(() => {
+      // Navigateur sans support du service worker.
     });
-  } catch {
-    // Navigateur sans support du service worker.
-  }
 
-  const autoCheck = () => {
-    if (document.visibilityState !== 'visible' || !registration) return;
-    if (!shouldAutoCheck(store.getSnapshot().lastCheckedAt, Date.now())) return;
-    void checkForUpdate({ silent: true });
+  const autoCheck = (force = false) => {
+    if (document.visibilityState !== 'visible') return;
+    if (!force && !shouldAutoCheck(store.getSnapshot().lastCheckedAt, Date.now())) return;
+    void checkForUpdate();
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') autoCheck();
   });
+  // Retour du réseau : on revérifie tout de suite, même si la dernière tentative a échoué.
+  window.addEventListener('online', () => autoCheck(true));
   window.setInterval(() => {
     if (document.visibilityState === 'visible') autoCheck();
-  }, Math.min(PWA_UPDATE_CHECK_INTERVAL_MS, 5 * 60 * 1000));
+  }, PWA_UPDATE_CHECK_INTERVAL_MS);
 }
 
 /** Attend qu'un worker en cours d'installation termine son installation (ou échoue). */
-function waitForInstalledWorker(worker: ServiceWorker, timeoutMs = 20000): Promise<ServiceWorkerState> {
+function waitForSettledWorker(worker: ServiceWorker, timeoutMs = WORKER_STATE_TIMEOUT_MS): Promise<ServiceWorkerState> {
   return new Promise((resolve) => {
+    if (worker.state === 'installed' || worker.state === 'activated' || worker.state === 'redundant') {
+      resolve(worker.state);
+      return;
+    }
     let settled = false;
     const finish = () => {
       if (settled) return;
@@ -123,13 +145,11 @@ function waitForInstalledWorker(worker: ServiceWorker, timeoutMs = 20000): Promi
     };
     const timer = window.setTimeout(finish, timeoutMs);
     worker.addEventListener('statechange', onChange);
-    onChange();
-    if (worker.state === 'installed' || worker.state === 'activated' || worker.state === 'redundant') finish();
   });
 }
 
 /** Attend l'apparition du worker en attente dans l'enregistrement (quelques ms après « installed »). */
-function waitForWaitingWorker(reg: ServiceWorkerRegistration, timeoutMs = 2000): Promise<ServiceWorker | null> {
+function waitForWaitingWorker(reg: ServiceWorkerRegistration, timeoutMs = WAITING_POLL_TIMEOUT_MS): Promise<ServiceWorker | null> {
   if (reg.waiting) return Promise.resolve(reg.waiting);
   return new Promise((resolve) => {
     const started = Date.now();
@@ -147,49 +167,71 @@ function waitForWaitingWorker(reg: ServiceWorkerRegistration, timeoutMs = 2000):
   });
 }
 
-/** Demande au navigateur de vérifier le service worker et signale une version réellement en attente. */
-export async function checkForUpdate(options: { silent?: boolean } = {}): Promise<PwaCheckResult> {
-  void options;
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || isNativeApp()) return 'unsupported';
-  let reg = registration;
-  if (!reg) {
-    try {
-      reg = (await navigator.serviceWorker.getRegistration()) ?? null;
-    } catch {
-      return 'unsupported';
+async function ensureRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (registration) return registration;
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  try {
+    const existing = (await navigator.serviceWorker.getRegistration()) ?? null;
+    if (existing) {
+      registration = existing;
+      store.markRegistered();
     }
+    return existing;
+  } catch {
+    return null;
   }
-  if (!reg) return 'unsupported';
-  registration = reg;
-  store.markRegistered();
+}
 
-  // Un worker était déjà en attente avant la vérification.
-  if (reg.waiting) {
+/** Renvoie le worker en attente, en attendant la fin d'une installation en cours si besoin. */
+async function resolveWaitingWorker(reg: ServiceWorkerRegistration): Promise<ServiceWorker | null> {
+  if (reg.waiting) return reg.waiting;
+  const installing = reg.installing ?? null;
+  if (!installing) return null;
+  const state = await waitForSettledWorker(installing);
+  if (state !== 'installed') return reg.waiting ?? null;
+  return waitForWaitingWorker(reg);
+}
+
+/**
+ * Demande au navigateur de vérifier le service worker.
+ * - « update » : un worker attend réellement (bandeau affiché) ;
+ * - « current » : aucun worker n'attend (bandeau retiré s'il était affiché) ;
+ * - « offline » / « error » : vérification impossible, état du bandeau inchangé et
+ *   vérification non datée pour pouvoir réessayer dès le retour du réseau.
+ */
+export async function checkForUpdate(): Promise<PwaCheckResult> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || isNativeApp()) return 'unsupported';
+  const reg = await ensureRegistration();
+  if (!reg) return 'unsupported';
+
+  // Un worker était déjà en attente (ou termine son installation) avant la vérification.
+  const alreadyWaiting = await resolveWaitingWorker(reg);
+  if (alreadyWaiting) {
     store.setCheckedAt(Date.now());
     store.markNeedRefresh();
     return 'update';
   }
 
-  let installing: ServiceWorker | null = null;
+  let found: ServiceWorker | null = null;
   const onUpdateFound = () => {
-    installing = reg?.installing ?? null;
+    found = reg.installing ?? null;
   };
   reg.addEventListener('updatefound', onUpdateFound);
   try {
     await reg.update();
   } catch {
     reg.removeEventListener('updatefound', onUpdateFound);
-    return 'offline';
+    return typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error';
   }
-  installing = installing ?? reg.installing;
 
+  const installing = found ?? reg.installing ?? null;
   if (installing) {
-    const state = await waitForInstalledWorker(installing);
+    const state = await waitForSettledWorker(installing);
     reg.removeEventListener('updatefound', onUpdateFound);
     if (state === 'installed') {
       const waiting = await waitForWaitingWorker(reg);
-      store.setCheckedAt(Date.now());
       if (waiting) {
+        store.setCheckedAt(Date.now());
         store.markNeedRefresh();
         return 'update';
       }
@@ -197,57 +239,88 @@ export async function checkForUpdate(options: { silent?: boolean } = {}): Promis
   } else {
     reg.removeEventListener('updatefound', onUpdateFound);
   }
+
+  // Aucun worker n'attend : la version en ligne est déjà celle qui tourne.
   store.setCheckedAt(Date.now());
+  store.clearNeedRefresh();
   return 'current';
 }
 
 /**
  * Active la nouvelle version : demande au service worker en attente de prendre
- * la main (SKIP_WAITING), attend le changement de contrôleur, puis recharge.
- * S'il n'y a aucun worker en attente, recharge simplement pour récupérer la
- * dernière version servie par le réseau.
+ * la main (SKIP_WAITING), attend le changement de contrôleur, puis recharge une
+ * seule fois. Si aucun worker n'attend réellement, ne recharge pas : retire
+ * simplement le bandeau et indique que l'application est déjà à jour.
+ * En cas d'échec (réseau ou worker qui ne répond pas), le bandeau reste affiché
+ * et aucun rechargement n'a lieu.
  */
-export async function applyPwaUpdate(): Promise<void> {
-  if (typeof window === 'undefined' || updateApplied) return;
-  updateApplied = true;
+export async function applyPwaUpdate(): Promise<PwaApplyResult> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || isNativeApp()) return 'unsupported';
+  if (store.getSnapshot().applying) return 'reloading';
+  store.setApplying(true);
+
   try {
-    if ('serviceWorker' in navigator) {
-      let reg = registration;
-      if (!reg) {
-        try {
-          reg = (await navigator.serviceWorker.getRegistration()) ?? null;
-        } catch {
-          reg = null;
-        }
+    const reg = await ensureRegistration();
+    if (!reg) {
+      store.setApplying(false);
+      return 'unsupported';
+    }
+
+    let waiting = await resolveWaitingWorker(reg);
+    if (!waiting) {
+      // Le bandeau vient peut-être d'une vérification obsolète : on revérifie une dernière fois.
+      const result = await checkForUpdate();
+      if (result === 'current') {
+        store.clearNeedRefresh();
+        store.setApplying(false);
+        return 'up-to-date';
       }
-      if (reg?.installing) await waitForInstalledWorker(reg.installing);
-      const waiting = reg?.waiting ?? null;
-      if (waiting) {
-        await new Promise<void>((resolve) => {
-          let settled = false;
-          const finish = () => {
-            if (settled) return;
-            settled = true;
-            navigator.serviceWorker.removeEventListener('controllerchange', finish);
-            window.clearTimeout(timer);
-            resolve();
-          };
-          const timer = window.setTimeout(finish, 4000);
-          navigator.serviceWorker.addEventListener('controllerchange', finish);
-          try {
-            waiting.postMessage({ type: 'SKIP_WAITING' });
-          } catch {
-            finish();
-          }
-        });
+      if (result !== 'update') {
+        store.setApplying(false);
+        return 'error';
+      }
+      waiting = await resolveWaitingWorker(reg);
+      if (!waiting) {
+        store.setApplying(false);
+        return 'error';
       }
     }
-  } finally {
+
+    const switched = await new Promise<boolean>((resolve) => {
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+        window.clearTimeout(timer);
+        resolve(ok);
+      };
+      const onControllerChange = () => finish(true);
+      const timer = window.setTimeout(() => finish(false), CONTROLLER_TIMEOUT_MS);
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+      try {
+        if (requestSkipWaiting) requestSkipWaiting();
+        else waiting.postMessage({ type: 'SKIP_WAITING' });
+      } catch {
+        finish(false);
+      }
+    });
+
+    if (!switched) {
+      // Le nouveau worker n'a pas pris la main : on ne recharge pas à vide.
+      store.setApplying(false);
+      return 'error';
+    }
     window.location.reload();
+    return 'reloading';
+  } catch {
+    store.setApplying(false);
+    return 'error';
   }
 }
 
-export function markOfflineToastShown(): void {
+/** Marque le message « prêt hors ligne » comme affiché. */
+export function acknowledgeOfflineReady(): void {
   store.consumeOfflineReady();
 }
 
@@ -257,7 +330,7 @@ export function __setRegistrationForTests(reg: ServiceWorkerRegistration | null)
 
 export function __resetPwaForTests(): void {
   initStarted = false;
-  updateApplied = false;
   registration = null;
+  requestSkipWaiting = null;
   store = createPwaStore();
 }

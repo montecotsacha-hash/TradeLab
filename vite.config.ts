@@ -41,7 +41,8 @@ export default defineConfig(({ mode }) => {
         // hasardeux et les faux bandeaux de mise à jour.
         registerType: 'prompt',
         injectRegister: null,
-        includeAssets: ['favicon.ico', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'offline.html'],
+        // Ces fichiers sont déjà couverts par workbox.globPatterns : ne pas les ajouter deux fois.
+        includeAssets: [],
         manifest: {
           name: 'TradeLab — Apprendre les marchés',
           short_name: 'TradeLab',
@@ -92,10 +93,20 @@ export default defineConfig(({ mode }) => {
               url: './#/markets',
               icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
             },
+            {
+              name: 'Journal',
+              short_name: 'Journal',
+              description: 'Voir ses chiffres clés et ses dernières activités',
+              url: './#/journal',
+              icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            },
           ],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest,txt,woff2}'],
+          // VitePWA ajoute déjà le manifeste et les icônes PWA déclarés : on les retire
+          // du glob pour éviter de les précacher deux fois.
+          globIgnores: ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'],
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/\/api\//],
           cleanupOutdatedCaches: true,

@@ -537,12 +537,12 @@ body {
   left: 0;
   right: 0;
   bottom: calc(var(--bottom-nav-gap) + env(safe-area-inset-bottom, 0px));
-  width: min(420px, calc(100% - 28px));
+  width: min(468px, calc(100% - 28px));
   max-width: none;
   margin: 0 auto;
   height: auto;
   padding: 7px 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
   gap: 4px;
   isolation: isolate;
