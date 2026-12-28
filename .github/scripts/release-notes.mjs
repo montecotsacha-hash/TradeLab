@@ -3,7 +3,7 @@
  * Écrit sur la sortie standard les notes de release d'une version :
  * la section correspondante de CHANGELOG.md, suivie du lien vers l'APK.
  *
- * Usage : node .github/scripts/release-notes.mjs <version>
+ * Usage : node .github/scripts/release-notes.mjs <version> [nom-de-l-apk]
  */
 import { readFileSync } from 'node:fs';
 
@@ -30,6 +30,6 @@ if (!body) {
   body = `**🔧 Modifié**\n- Version ${version}.`;
 }
 
-const apk = `TradeLab-${version}-debug.apk`;
+const apk = process.argv[3] || `TradeLab-${version}-debug.apk`;
 const url = `https://github.com/${repo}/releases/download/v${version}/${apk}`;
 process.stdout.write(`${body}\n\n📦 **APK debug** : [${apk}](${url}).\n`);

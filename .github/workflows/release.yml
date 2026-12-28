@@ -23,13 +23,12 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v7
+        with:
+          # Le jeton d'écriture ne doit pas rester dans .git/config pendant les tests.
+          persist-credentials: false
 
       - name: Installer Node.js
         uses: actions/setup-node@v7
@@ -52,41 +51,33 @@ jobs:
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Lire et vérifier la version
+        run: node .github/scripts/check-version.mjs
+
+      - name: Installer les dépendances, tester et préparer le build web
         run: |
           set -euo pipefail
-          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")
-          APP_VERSION=$(sed -n "s/^export const APP_VERSION = '\([^']*\)';$/\1/p" src/state/defaults.ts)
-          GRADLE_VERSION=$(sed -n 's/^ *versionName "\([^"]*\)"$/\1/p' android/app/build.gradle)
-          VERSION_CODE=$(sed -n 's/^ *versionCode \([0-9][0-9]*\)$/\1/p' android/app/build.gradle)
-          echo "package.json=$VERSION src/state/defaults.ts=$APP_VERSION build.gradle=$GRADLE_VERSION (versionCode $VERSION_CODE)"
-          if [ -z "$VERSION" ] || [ "$VERSION" != "$APP_VERSION" ] || [ "$VERSION" != "$GRADLE_VERSION" ] || [ -z "$VERSION_CODE" ]; then
-            echo "::error::Versions incohérentes : mets à jour package.json, src/state/defaults.ts et android/app/build.gradle."
-            exit 1
-          fi
-          {
-            echo "VERSION=$VERSION"
-            echo "VERSION_CODE=$VERSION_CODE"
-          } >> "$GITHUB_ENV"
+          npm ci
+          npm test
+          npm run android:sync
 
-      - name: Déchiffrer la clé de signature
+      - name: Construire l'APK signé
         env:
+          # Seule cette étape voit la clé de signature et ses mots de passe.
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
             echo "::error::Secrets de signature manquants (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)."
             exit 1
           fi
+          KEYSTORE="$RUNNER_TEMP/tradelab.keystore"
+          trap 'rm -f "$KEYSTORE"' EXIT
           umask 077
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/tradelab.keystore"
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/tradelab.keystore" >> "$GITHUB_ENV"
-
-      - name: Tester et construire l'APK
-        run: |
-          set -euo pipefail
-          npm ci
-          npm test
-          npm run android:sync
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+          export ANDROID_KEYSTORE_FILE="$KEYSTORE"
           (cd android && ./gradlew assembleDebug --no-daemon --console=plain)
 
       - name: Vérifier la version et la signature de l'APK
@@ -103,7 +94,6 @@ jobs:
             exit 1
           fi
           cp "$APK" "TradeLab-${VERSION}-debug.apk"
-          echo "APK_FILE=TradeLab-${VERSION}-debug.apk" >> "$GITHUB_ENV"
 
       - name: Publier la release GitHub
         env:
@@ -111,12 +101,15 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v${VERSION}"
+          APK_FILE="TradeLab-${VERSION}-debug.apk"
           NOTES="$RUNNER_TEMP/release-notes.md"
-          node .github/scripts/release-notes.mjs "$VERSION" > "$NOTES"
+          node .github/scripts/release-notes.mjs "$VERSION" "$APK_FILE" > "$NOTES"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            # Même version déjà publiée (push sans changement de version) : on remplace l'APK et les notes.
+            # Même version déjà publiée (push sans changement de version) : le tag suit
+            # le nouveau commit, puis l'APK et les notes sont remplacés.
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f sha="$GITHUB_SHA" -F force=true > /dev/null
             gh release upload "$TAG" "$APK_FILE" --clobber
-            gh release edit "$TAG" --title "TradeLab ${VERSION}" --notes-file "$NOTES" --latest
+            gh release edit "$TAG" --title "TradeLab ${VERSION}" --notes-file "$NOTES" --target "$GITHUB_SHA" --latest
           else
             gh release create "$TAG" "${APK_FILE}#${APK_FILE}" --title "TradeLab ${VERSION}" --notes-file "$NOTES" --latest --target "$GITHUB_SHA"
           fi
