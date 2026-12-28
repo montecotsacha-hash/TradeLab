@@ -304,6 +304,11 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {
             // Préférences indisponibles : l'état reste en mémoire pour la session.
         }
+        if (readyApkFile != null) {
+            // APK téléchargé lors d'une session précédente : ne le garde que s'il est encore
+            // plus récent que l'application installée (sinon la mise à jour a déjà eu lieu).
+            ensureReadyApk();
+        }
     }
 
     /** Mémorise l'APK vérifié pour ne pas le perdre si le processus est recréé. */

@@ -2,6 +2,23 @@
 
 Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
 
+## 2.2.1 — 28 décembre 2026
+
+🔧 **Modifié**
+- Mise à jour PWA : contrôle automatique toutes les 5 minutes (au lieu de 30) et au retour au premier plan, pour afficher le bandeau plus vite.
+- Android : un APK téléchargé lors d’une session précédente est ignoré s’il n’est plus plus récent que l’application installée (pas de réinstallation ni de boucle après une mise à jour).
+- Version 2.2.1 (versionCode 26).
+
+## 2.2.0 — 28 décembre 2026
+
+✅ **Ajouté**
+- Journal de bord : nouvel onglet qui récapitule l’activité d’apprentissage sur l’appareil.
+- Entraînement illimité : 1 150 leçons disponibles dans l’Academy.
+
+🔧 **Modifié**
+- Mises à jour PWA et APK fiabilisées : bandeau affiché uniquement quand une nouvelle version est prête, un seul rechargement après « Redémarrer », installation Android sans boucle.
+- Version 2.2.0 (versionCode 25).
+
 ## 2.1.1 — 24 décembre 2026
 
 🔧 **Modifié**
