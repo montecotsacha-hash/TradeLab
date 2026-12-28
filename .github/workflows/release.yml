@@ -120,4 +120,4 @@ jobs:
           else
             gh release create "$TAG" "${APK_FILE}#${APK_FILE}" --title "TradeLab ${VERSION}" --notes-file "$NOTES" --latest --target "$GITHUB_SHA"
           fi
-          gh release view "$TAG" --json tagName,isLatest,assets --jq '{tag:.tagName,latest:.isLatest,assets:[.assets[].name]}'
+          gh release view "$TAG" --json tagName,assets,url --jq '{tag:.tagName,assets:[.assets[].name],url:.url}'
