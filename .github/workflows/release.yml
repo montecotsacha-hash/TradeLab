@@ -1,0 +1,123 @@
+name: Release APK
+
+# À chaque push sur main : tests, build de l'APK debug signé avec la clé des
+# versions déjà installées, vérification, puis publication de la release GitHub.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk-main
+  cancel-in-progress: false
+
+env:
+  # Empreinte SHA-256 du certificat qui signe toutes les releases. Le workflow
+  # s'arrête si l'APK produit n'a pas cette signature : une application déjà
+  # installée ne pourrait pas accepter la mise à jour.
+  EXPECTED_SIGNER_SHA256: fc2309d249671da0b17d16c7be341f1fd5a8c488a90f6cc262e9fd775c9c3efd
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Installer Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Installer le SDK Android requis
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Lire et vérifier la version
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")
+          APP_VERSION=$(sed -n "s/^export const APP_VERSION = '\([^']*\)';$/\1/p" src/state/defaults.ts)
+          GRADLE_VERSION=$(sed -n 's/^ *versionName "\([^"]*\)"$/\1/p' android/app/build.gradle)
+          VERSION_CODE=$(sed -n 's/^ *versionCode \([0-9][0-9]*\)$/\1/p' android/app/build.gradle)
+          echo "package.json=$VERSION src/state/defaults.ts=$APP_VERSION build.gradle=$GRADLE_VERSION (versionCode $VERSION_CODE)"
+          if [ -z "$VERSION" ] || [ "$VERSION" != "$APP_VERSION" ] || [ "$VERSION" != "$GRADLE_VERSION" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Versions incohérentes : mets à jour package.json, src/state/defaults.ts et android/app/build.gradle."
+            exit 1
+          fi
+          {
+            echo "VERSION=$VERSION"
+            echo "VERSION_CODE=$VERSION_CODE"
+          } >> "$GITHUB_ENV"
+
+      - name: Déchiffrer la clé de signature
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Secrets de signature manquants (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/tradelab.keystore"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/tradelab.keystore" >> "$GITHUB_ENV"
+
+      - name: Tester et construire l'APK
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+          npm run android:sync
+          (cd android && ./gradlew assembleDebug --no-daemon --console=plain)
+
+      - name: Vérifier la version et la signature de l'APK
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -F "versionCode='${VERSION_CODE}' versionName='${VERSION}'" > /dev/null \
+            || { echo "::error::L'APK n'a pas la version attendue ${VERSION} (${VERSION_CODE})."; exit 1; }
+          CERTS=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK")
+          if ! echo "$CERTS" | grep -F "$EXPECTED_SIGNER_SHA256" > /dev/null; then
+            echo "::error::Signature différente de celle des versions déjà installées : publication annulée."
+            echo "$CERTS"
+            exit 1
+          fi
+          cp "$APK" "TradeLab-${VERSION}-debug.apk"
+          echo "APK_FILE=TradeLab-${VERSION}-debug.apk" >> "$GITHUB_ENV"
+
+      - name: Publier la release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}"
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          node .github/scripts/release-notes.mjs "$VERSION" > "$NOTES"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Même version déjà publiée (push sans changement de version) : on remplace l'APK et les notes.
+            gh release upload "$TAG" "$APK_FILE" --clobber
+            gh release edit "$TAG" --title "TradeLab ${VERSION}" --notes-file "$NOTES" --latest
+          else
+            gh release create "$TAG" "${APK_FILE}#${APK_FILE}" --title "TradeLab ${VERSION}" --notes-file "$NOTES" --latest --target "$GITHUB_SHA"
+          fi
+          gh release view "$TAG" --json tagName,isLatest,assets --jq '{tag:.tagName,latest:.isLatest,assets:[.assets[].name]}'

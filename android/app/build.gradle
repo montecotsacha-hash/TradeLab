@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// En CI, la clé de signature vient des secrets GitHub (c'est le même certificat que
+// les releases précédentes, pour que l'application installée accepte la mise à jour).
+// En local, sans ces variables, on garde le keystore debug habituel.
+def ciKeystorePath = System.getenv("ANDROID_KEYSTORE_FILE")
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -13,8 +18,8 @@ android {
     defaultConfig {
         applicationId "com.tradelab.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 30
-        versionName "2.2.5"
+        versionCode 31
+        versionName "2.2.6"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,7 +27,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (ciKeystorePath) {
+            ci {
+                storeFile file(ciKeystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (ciKeystorePath) {
+                signingConfig signingConfigs.ci
+            }
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

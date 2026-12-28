@@ -97,7 +97,7 @@ npm run android:build  # APK debug (android/gradlew.bat assembleDebug)
 - **Android** : application Capacitor (`com.tradelab.app`), thème clair et barres système à icônes sombres, icône adaptative et écran de démarrage au nouveau logo.
 - **Confort natif** : bouton Retour Android, tirer pour actualiser, balayage entre onglets, feuilles glissables, retours haptiques réglables, partage natif.
 - **Mises à jour** : l'APK vérifie la dernière release GitHub et se télécharge dans l'application.
-- **Version actuelle** : `2.2.5` — `versionCode` 30. APK debug fourni dans les releases (installation manuelle, non signé pour le Play Store).
+- **Version actuelle** : `2.2.6` — `versionCode` 31. APK debug fourni dans les releases (installation manuelle, non signé pour le Play Store).
 
 ## 📈 Données de marché
 
@@ -120,6 +120,10 @@ npm run android:build  # APK debug (android/gradlew.bat assembleDebug)
 ## 📦 Releases & journal
 
 Chaque changement est publié : une nouvelle release GitHub (APK joint) accompagne chaque modification et le site est redéployé.
+
+- **Automatique** : à chaque push sur `main`, le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) lance les tests, construit l'APK debug et publie la release `v<version>` avec l'APK. Les notes viennent de la section de la version dans [CHANGELOG.md](CHANGELOG.md). Si la release de cette version existe déjà, son APK et ses notes sont remplacés.
+- **Même signature** : l'APK est signé avec la clé des versions déjà installées, stockée dans les secrets GitHub du dépôt (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Le workflow échoue si l'empreinte du certificat diffère, pour que l'application installée puisse toujours se mettre à jour.
+- **Nouvelle version** : incrémenter `package.json`, `src/state/defaults.ts` (`APP_VERSION`) et `android/app/build.gradle` (`versionCode` et `versionName`), puis ajouter l'entrée du journal. Le workflow refuse de publier si ces versions ne concordent pas.
 
 Chaque release GitHub contient une **liste courte** de ce qui a changé :
 

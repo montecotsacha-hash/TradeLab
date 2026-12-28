@@ -2,6 +2,15 @@
 
 Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
 
+## 2.2.6 — 28 décembre 2026
+
+✅ **Ajouté**
+- Publication automatique : à chaque push sur `main`, un workflow GitHub Actions teste le projet, construit l'APK debug, vérifie sa version et sa signature, puis publie la release GitHub avec l'APK joint (notes reprises du journal).
+
+🔧 **Modifié**
+- L'APK est signé avec la même clé que les versions déjà installées : la mise à jour intégrée fonctionne comme avant. Le workflow s'arrête si la signature diffère.
+- Version 2.2.6 (versionCode 31).
+
 ## 2.2.5 — 28 décembre 2026
 
 🔧 **Modifié**
