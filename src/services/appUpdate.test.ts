@@ -1,18 +1,64 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetAppUpdateForTests,
   __setAppUpdateStoreForTests,
   apkFileNameFromUrl,
+  applyAppUpdate,
   checkForAppUpdate,
   fetchLatestRelease,
   getInstalledAppVersion,
 } from './appUpdate';
-import { createAppUpdateStore } from './appUpdateCore';
+import { createAppUpdateStore, type AppUpdateInfo } from './appUpdateCore';
 import { APP_VERSION } from '../state/defaults';
+
+const RELEASE_9: AppUpdateInfo = {
+  version: '9.0.0',
+  tag: 'v9.0.0',
+  name: 'v9.0.0',
+  notes: '',
+  publishedAt: null,
+  apkUrl: 'https://github.com/org/repo/releases/download/v9.0.0/TradeLab-9.0.0-debug.apk',
+  downloadUrl: 'https://github.com/org/repo/releases/tag/v9.0.0',
+};
 
 describe('Dernière release GitHub', () => {
   afterEach(() => {
     delete (globalThis as { window?: unknown }).window;
+  });
+
+  it('retire un bandeau obsolète sans rien télécharger si l’APK installé est déjà à jour', async () => {
+    const downloadAndInstallApk = vi.fn(() => 'started');
+    (globalThis as { window?: unknown }).window = {
+      TradeLabNative: { getAppVersion: () => '9.0.0', downloadAndInstallApk },
+    };
+    __resetAppUpdateForTests();
+    const store = createAppUpdateStore({ available: true, info: RELEASE_9, installStatus: 'failed' });
+    __setAppUpdateStoreForTests(store);
+    try {
+      expect(await applyAppUpdate()).toBe('up_to_date');
+      expect(downloadAndInstallApk).not.toHaveBeenCalled();
+      expect(store.getSnapshot()).toMatchObject({ available: false, installStatus: 'idle', installMessage: null });
+      expect(store.getSnapshot().lastCheckedAt).not.toBeNull();
+    } finally {
+      __resetAppUpdateForTests();
+    }
+  });
+
+  it('lance le téléchargement natif quand l’APK installé est plus ancien que la release', async () => {
+    const downloadAndInstallApk = vi.fn(() => 'started');
+    (globalThis as { window?: unknown }).window = {
+      TradeLabNative: { getAppVersion: () => '8.0.0', downloadAndInstallApk },
+    };
+    __resetAppUpdateForTests();
+    const store = createAppUpdateStore({ available: true, info: RELEASE_9 });
+    __setAppUpdateStoreForTests(store);
+    try {
+      expect(await applyAppUpdate()).toBe('started');
+      expect(downloadAndInstallApk).toHaveBeenCalledWith(RELEASE_9.apkUrl, 'TradeLab-9.0.0-debug.apk');
+      expect(store.getSnapshot()).toMatchObject({ available: true, installStatus: 'downloading' });
+    } finally {
+      __resetAppUpdateForTests();
+    }
   });
 
   it('lit la version native de l’APK quand elle existe, sinon celle du bundle web', () => {

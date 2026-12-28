@@ -34,6 +34,7 @@ function createWorker(options: { onMessage?: (message: unknown) => void } = {}) 
     postMessage: vi.fn((message: unknown) => options.onMessage?.(message)),
     addEventListener: hub.addEventListener,
     removeEventListener: hub.removeEventListener,
+    emit: (type: string) => hub.emit(type),
   };
 }
 
@@ -139,6 +140,43 @@ describe('Mise à jour PWA', () => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(swHub.count('controllerchange')).toBe(0);
     expect(getPwaSnapshot().applying).toBe(true);
+  });
+
+  it('recharge si le worker en attente s’active sans événement controllerchange', async () => {
+    vi.useFakeTimers();
+    const waiting = createWorker();
+    __setRegistrationForTests(asRegistration(createRegistration({ waiting })));
+    await checkForUpdate();
+
+    const promise = applyPwaUpdate();
+    await vi.advanceTimersByTimeAsync(0);
+    waiting.state = 'activated';
+    waiting.emit('statechange');
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(await promise).toBe('reloading');
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(getPwaSnapshot().applying).toBe(true);
+  });
+
+  it('recharge une seule fois si controllerchange arrive pendant le délai d’activation', async () => {
+    vi.useFakeTimers();
+    const waiting = createWorker();
+    __setRegistrationForTests(asRegistration(createRegistration({ waiting })));
+    await checkForUpdate();
+
+    const promise = applyPwaUpdate();
+    await vi.advanceTimersByTimeAsync(0);
+    waiting.state = 'activated';
+    waiting.emit('statechange');
+    await vi.advanceTimersByTimeAsync(50);
+    swHub.emit('controllerchange');
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(await promise).toBe('reloading');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(swHub.count('controllerchange')).toBe(0);
   });
 
   it('ne recharge pas et garde le bandeau si le worker ne prend pas la main', async () => {

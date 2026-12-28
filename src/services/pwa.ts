@@ -248,11 +248,12 @@ export async function checkForUpdate(): Promise<PwaCheckResult> {
 
 /**
  * Active la nouvelle version : demande au service worker en attente de prendre
- * la main (SKIP_WAITING), attend le changement de contrôleur, puis recharge une
- * seule fois. Si aucun worker n'attend réellement, ne recharge pas : retire
- * simplement le bandeau et indique que l'application est déjà à jour.
- * En cas d'échec (réseau ou worker qui ne répond pas), le bandeau reste affiché
- * et aucun rechargement n'a lieu.
+ * la main (SKIP_WAITING envoyé directement au worker ET via l'API Workbox), puis
+ * recharge une seule fois dès que le changement de contrôleur est signalé ou, à
+ * défaut, dès que le worker en attente est réellement activé. Si aucun worker
+ * n'attend réellement, ne recharge pas : retire simplement le bandeau et indique
+ * que l'application est déjà à jour. En cas d'échec (réseau ou worker qui ne
+ * répond pas), le bandeau reste affiché et aucun rechargement n'a lieu.
  */
 export async function applyPwaUpdate(): Promise<PwaApplyResult> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator) || isNativeApp()) return 'unsupported';
@@ -288,19 +289,32 @@ export async function applyPwaUpdate(): Promise<PwaApplyResult> {
 
     const switched = await new Promise<boolean>((resolve) => {
       let settled = false;
+      let graceTimer: number | null = null;
       const finish = (ok: boolean) => {
         if (settled) return;
         settled = true;
         navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+        waiting.removeEventListener('statechange', onWaitingStateChange);
         window.clearTimeout(timer);
+        if (graceTimer !== null) window.clearTimeout(graceTimer);
         resolve(ok);
       };
       const onControllerChange = () => finish(true);
+      // Certains navigateurs n'émettent pas controllerchange : l'activation réelle du
+      // worker en attente prouve que la nouvelle version a pris la main. On laisse un
+      // court délai pour privilégier controllerchange et ne recharger qu'une fois.
+      const onWaitingStateChange = () => {
+        if (settled || graceTimer !== null || waiting.state !== 'activated') return;
+        graceTimer = window.setTimeout(() => finish(true), 150);
+      };
       const timer = window.setTimeout(() => finish(false), CONTROLLER_TIMEOUT_MS);
       navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+      waiting.addEventListener('statechange', onWaitingStateChange);
       try {
+        // Message direct au worker (indépendant de Workbox) puis API officielle :
+        // les deux sont idempotents et garantissent la réception de SKIP_WAITING.
+        waiting.postMessage({ type: 'SKIP_WAITING' });
         if (requestSkipWaiting) requestSkipWaiting();
-        else waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch {
         finish(false);
       }

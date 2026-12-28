@@ -10,6 +10,8 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -38,6 +40,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 public class MainActivity extends BridgeActivity {
 
@@ -47,6 +50,8 @@ public class MainActivity extends BridgeActivity {
     private static final String PREF_PENDING_APK_PATH = "pending_apk_path";
     private static final String PREF_READY_APK_PATH = "ready_apk_path";
     private static final String PREF_LAST_VERSION_CODE = "last_version_code";
+    private static final String PREF_PENDING_PERMISSION_URL = "pending_permission_url";
+    private static final String PREF_PENDING_PERMISSION_NAME = "pending_permission_name";
 
     private long pendingDownloadId = -1L;
     private File pendingApkFile = null;
@@ -102,6 +107,7 @@ public class MainActivity extends BridgeActivity {
             String name = pendingPermissionName;
             pendingPermissionUrl = null;
             pendingPermissionName = null;
+            clearRememberedPermission();
             if (canInstallPackages()) {
                 startApkDownload(url, name);
             } else {
@@ -206,6 +212,65 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
+     * Signature de l'APK (installé ou archivé) : utilise l'API moderne quand elle
+     * existe, sinon l'ancienne liste de signatures.
+     */
+    @SuppressWarnings("deprecation")
+    private Signature[] signersOf(PackageInfo info) {
+        if (info == null) return null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            SigningInfo signingInfo = info.signingInfo;
+            return signingInfo == null ? null : signingInfo.getApkContentsSigners();
+        }
+        return info.signatures;
+    }
+
+    /**
+     * Vérifie que l'APK téléchargé est signé par le même certificat que l'application
+     * installée : sinon Android refuserait l'installation (« Application non installée »).
+     * Renvoie true si la signature n'a pas pu être lue (l'installateur système tranche).
+     */
+    @SuppressWarnings("deprecation")
+    private boolean updateSignatureMatches(File apkFile) {
+        try {
+            PackageManager manager = getPackageManager();
+            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? PackageManager.GET_SIGNING_CERTIFICATES
+                : PackageManager.GET_SIGNATURES;
+            PackageInfo installed;
+            PackageInfo archive;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                PackageManager.PackageInfoFlags infoFlags = PackageManager.PackageInfoFlags.of(flags);
+                installed = manager.getPackageInfo(getPackageName(), infoFlags);
+                archive = manager.getPackageArchiveInfo(apkFile.getAbsolutePath(), infoFlags);
+            } else {
+                installed = manager.getPackageInfo(getPackageName(), flags);
+                archive = manager.getPackageArchiveInfo(apkFile.getAbsolutePath(), flags);
+            }
+            Signature[] installedSigners = signersOf(installed);
+            Signature[] archiveSigners = signersOf(archive);
+            if (installedSigners == null || archiveSigners == null
+                || installedSigners.length == 0 || archiveSigners.length == 0) {
+                return true;
+            }
+            if (installedSigners.length != archiveSigners.length) return false;
+            for (Signature archiveSigner : archiveSigners) {
+                boolean found = false;
+                for (Signature installedSigner : installedSigners) {
+                    if (Arrays.equals(archiveSigner.toByteArray(), installedSigner.toByteArray())) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) return false;
+            }
+            return true;
+        } catch (Exception error) {
+            return true;
+        }
+    }
+
+    /**
      * Après une mise à jour de l'APK, purge le cache WebView et les éventuels restes
      * de service worker/caches de l'ancienne version web, sans toucher aux données
      * locales (IndexedDB).
@@ -282,6 +347,29 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    /** Mémorise l'URL en attente de l'autorisation « Installer des applications inconnues ». */
+    private void rememberPendingPermission() {
+        try {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putString(PREF_PENDING_PERMISSION_URL, pendingPermissionUrl)
+                .putString(PREF_PENDING_PERMISSION_NAME, pendingPermissionName)
+                .apply();
+        } catch (Exception ignored) {
+            // Préférences indisponibles : la reprise reste en mémoire.
+        }
+    }
+
+    private void clearRememberedPermission() {
+        try {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .remove(PREF_PENDING_PERMISSION_URL)
+                .remove(PREF_PENDING_PERMISSION_NAME)
+                .apply();
+        } catch (Exception ignored) {
+            // Préférences indisponibles.
+        }
+    }
+
     /** Restaure le téléchargement en cours et l'APK prêt à installer après un redémarrage. */
     private void restoreUpdateState() {
         try {
@@ -291,6 +379,12 @@ public class MainActivity extends BridgeActivity {
             if (savedId != -1L && savedPath != null && pendingDownloadId == -1L) {
                 pendingDownloadId = savedId;
                 pendingApkFile = new File(savedPath);
+            }
+            String savedPermissionUrl = prefs.getString(PREF_PENDING_PERMISSION_URL, null);
+            if (savedPermissionUrl != null && pendingPermissionUrl == null) {
+                // Permission demandée avant un redémarrage du processus : la reprise se fera au retour.
+                pendingPermissionUrl = savedPermissionUrl;
+                pendingPermissionName = prefs.getString(PREF_PENDING_PERMISSION_NAME, null);
             }
             String savedReadyPath = prefs.getString(PREF_READY_APK_PATH, null);
             if (savedReadyPath != null) {
@@ -357,6 +451,13 @@ public class MainActivity extends BridgeActivity {
             clearReadyApk();
             return false;
         }
+        if (!updateSignatureMatches(file)) {
+            // APK signé par une autre clé : l'installateur système le refuserait.
+            //noinspection ResultOfMethodCallIgnored
+            file.delete();
+            clearReadyApk();
+            return false;
+        }
         return true;
     }
 
@@ -398,7 +499,7 @@ public class MainActivity extends BridgeActivity {
             pendingApkFile = null;
             clearRememberedDownload();
             emitUpdateStatus("failed", "Le téléchargement de la mise à jour a échoué. Réessayez.");
-        } else if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED) {
+        } else if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED || status == DownloadManager.STATUS_PENDING) {
             emitUpdateStatus("downloading", "Téléchargement de la mise à jour…");
         }
     }
@@ -425,6 +526,7 @@ public class MainActivity extends BridgeActivity {
             if (!canInstallPackages()) {
                 pendingPermissionUrl = url;
                 pendingPermissionName = filename;
+                rememberPendingPermission();
                 emitUpdateStatus("permission_required", "Autorisez l’installation depuis TradeLab, puis réessayez.");
                 openInstallPermissionSettings();
                 return;
@@ -512,6 +614,15 @@ public class MainActivity extends BridgeActivity {
         }
         if (PackageInfoCompat.getLongVersionCode(archive) <= currentVersionCode()) {
             emitUpdateStatus("up_to_date", "TradeLab est déjà à jour.");
+            return;
+        }
+        if (!updateSignatureMatches(apkFile)) {
+            //noinspection ResultOfMethodCallIgnored
+            apkFile.delete();
+            emitUpdateStatus(
+                "failed",
+                "Cette mise à jour ne correspond pas à l’application installée. Téléchargez-la depuis la page de la release."
+            );
             return;
         }
         rememberReadyApk(apkFile);
@@ -613,6 +724,7 @@ public class MainActivity extends BridgeActivity {
                     } else {
                         pendingPermissionUrl = url;
                         pendingPermissionName = filename;
+                        rememberPendingPermission();
                     }
                     openInstallPermissionSettings();
                 });

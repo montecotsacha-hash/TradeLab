@@ -97,7 +97,7 @@ npm run android:build  # APK debug (android/gradlew.bat assembleDebug)
 - **Android** : application Capacitor (`com.tradelab.app`), thème clair et barres système à icônes sombres, icône adaptative et écran de démarrage au nouveau logo.
 - **Confort natif** : bouton Retour Android, tirer pour actualiser, balayage entre onglets, feuilles glissables, retours haptiques réglables, partage natif.
 - **Mises à jour** : l'APK vérifie la dernière release GitHub et se télécharge dans l'application.
-- **Version actuelle** : `2.2.2` — `versionCode` 27. APK debug fourni dans les releases (installation manuelle, non signé pour le Play Store).
+- **Version actuelle** : `2.2.3` — `versionCode` 28. APK debug fourni dans les releases (installation manuelle, non signé pour le Play Store).
 
 ## 📈 Données de marché
 
@@ -118,6 +118,8 @@ npm run android:build  # APK debug (android/gradlew.bat assembleDebug)
 - **Routes** : `#/home`, `#/markets`, `#/asset/:id`, `#/academy`, `#/academy/lesson/:id`, `#/academy/coach`, `#/settings`.
 
 ## 📦 Releases & journal
+
+Chaque changement est publié : une nouvelle release GitHub (APK joint) accompagne chaque modification et le site est redéployé.
 
 Chaque release GitHub contient une **liste courte** de ce qui a changé :
 

@@ -191,6 +191,26 @@ html[data-display-mode='standalone'] .nav-rail {
   transition: transform 140ms ease, filter 140ms ease;
 }
 
+.update-banner__link {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--md-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: underline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.update-banner__link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .update-banner__btn:hover {
   filter: brightness(1.06);
 }

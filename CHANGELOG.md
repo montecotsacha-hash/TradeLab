@@ -2,6 +2,14 @@
 
 Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
 
+## 2.2.3 — 28 décembre 2026
+
+🔧 **Modifié**
+- Mise à jour PWA : « Redémarrer » envoie directement l’ordre d’activation au service worker en attente et recharge dès que la nouvelle version a réellement pris la main, même si le navigateur n’émet pas l’événement de changement de contrôleur.
+- Android : l’APK téléchargé est vérifié (même certificat que l’application installée) avant d’ouvrir l’installateur, un téléchargement en attente ou une permission accordée reprend après un redémarrage, et un téléchargement dans le navigateur est proposé si l’installation intégrée échoue.
+- Un bandeau de mise à jour obsolète disparaît dès que la version installée est déjà à jour.
+- Version 2.2.3 (versionCode 28).
+
 ## 2.2.2 — 28 décembre 2026
 
 🔧 **Modifié**

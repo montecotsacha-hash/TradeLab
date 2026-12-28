@@ -35,7 +35,7 @@ import { useApp } from '../state/AppContext';
 import { useUI } from '../state/UIContext';
 import { useNativeState, usePwaState, useAppUpdateState } from '../hooks/useNativeState';
 import { applyPwaUpdate, checkForUpdate } from '../services/pwa';
-import { applyAppUpdate, checkForAppUpdate, getAppUpdateSnapshot, getInstalledAppVersion } from '../services/appUpdate';
+import { applyAppUpdate, checkForAppUpdate, getAppUpdateSnapshot, getInstalledAppVersion, openAppUpdateInBrowser } from '../services/appUpdate';
 import { getInstallInstructions, haptic, isNativeApp, promptInstall, resetInstallBannerDismissal, setHapticsEnabled } from '../services/native';
 import {
   computeStoragePercent,
@@ -404,12 +404,20 @@ export function SettingsPage({ section }: { section: string | null }) {
       const outcome = await applyAppUpdate();
       if (outcome === 'started') showToast('Téléchargement de la mise à jour lancé.', 'success');
       else if (outcome === 'permission_required') showToast('Autorisez l’installation depuis TradeLab, puis réessayez.', 'info');
+      else if (outcome === 'up_to_date') showToast('TradeLab est déjà à jour.', 'info');
       else if (outcome === 'opened') showToast('Téléchargement ouvert dans le navigateur.', 'success');
       else if (outcome === 'unavailable') showToast('Mise à jour indisponible.', 'info');
       else showToast('Téléchargement de la mise à jour impossible.', 'error');
     } finally {
       setUpdatingApp(false);
     }
+  };
+
+  const handleOpenUpdateInBrowser = () => {
+    const outcome = openAppUpdateInBrowser();
+    if (outcome === 'opened') showToast('Téléchargement ouvert dans le navigateur.', 'success');
+    else if (outcome === 'unavailable') showToast('Mise à jour indisponible.', 'info');
+    else showToast('Ouverture du navigateur impossible.', 'error');
   };
 
   const handleHapticsToggle = (enabled: boolean) => {
@@ -718,6 +726,11 @@ export function SettingsPage({ section }: { section: string | null }) {
                   >
                     {downloading ? 'Téléchargement…' : installing ? 'Installation…' : 'Mettre à jour'}
                   </Button>
+                  {appUpdate.installStatus === 'failed' ? (
+                    <Button variant="tonal" icon={ExternalLink} onClick={handleOpenUpdateInBrowser}>
+                      Télécharger dans le navigateur
+                    </Button>
+                  ) : null}
                 </div>
               );
             })() : null}

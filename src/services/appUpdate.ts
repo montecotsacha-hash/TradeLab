@@ -93,7 +93,7 @@ export async function checkForAppUpdate(
   }
 }
 
-export type ApplyAppUpdateOutcome = 'started' | 'permission_required' | 'opened' | 'unavailable' | 'error';
+export type ApplyAppUpdateOutcome = 'started' | 'permission_required' | 'opened' | 'up_to_date' | 'unavailable' | 'error';
 
 /** Déduit un nom de fichier APK sûr depuis l'URL de la release. */
 export function apkFileNameFromUrl(url: string, version: string): string {
@@ -110,6 +110,14 @@ export function apkFileNameFromUrl(url: string, version: string): string {
 export async function applyAppUpdate(): Promise<ApplyAppUpdateOutcome> {
   const info = store.getSnapshot().info as AppUpdateInfo | null;
   if (!info) return 'unavailable';
+  // Bandeau obsolète : la version installée (APK ou bundle) est déjà au moins aussi
+  // récente que la release. On retire le bandeau sans retélécharger quoi que ce soit.
+  if (!isNewerVersion(info.version, getInstalledAppVersion())) {
+    store.markUpToDate();
+    store.setInstallStatus('idle', null);
+    store.setCheckedAt(Date.now());
+    return 'up_to_date';
+  }
   if (hasNativeBridge()) {
     if (info.apkUrl) {
       const result = downloadAndInstallApk(info.apkUrl, apkFileNameFromUrl(info.apkUrl, info.version));
@@ -135,6 +143,18 @@ export async function applyAppUpdate(): Promise<ApplyAppUpdateOutcome> {
   }
   if (!info.downloadUrl) return 'unavailable';
   const outcome = openExternalUrl(info.downloadUrl);
+  return outcome === 'error' ? 'error' : 'opened';
+}
+
+/**
+ * Repli quand l'installation intégrée échoue : ouvre le téléchargement de l'APK
+ * (ou la page de la release) dans le navigateur système.
+ */
+export function openAppUpdateInBrowser(): 'opened' | 'error' | 'unavailable' {
+  const info = store.getSnapshot().info;
+  const url = info?.apkUrl ?? info?.downloadUrl;
+  if (!url) return 'unavailable';
+  const outcome = openExternalUrl(url);
   return outcome === 'error' ? 'error' : 'opened';
 }
 
