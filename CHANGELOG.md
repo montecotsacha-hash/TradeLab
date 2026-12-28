@@ -5,7 +5,7 @@ Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **
 ## 2.2.2 — 28 décembre 2026
 
 🔧 **Modifié**
-- Mise à jour PWA : contrôle automatique pendant que l’application reste ouverte (au moins toutes les 5 minutes environ), sans attendre un retour au premier plan.
+- Mise à jour PWA : contrôle automatique pendant que l’application reste ouverte (environ toutes les 5 minutes), sans attendre un retour au premier plan.
 - Android : l’ancien APK téléchargé est effacé du stockage une fois la mise à jour installée ou reconnu obsolète.
 - Version 2.2.2 (versionCode 27).
 
