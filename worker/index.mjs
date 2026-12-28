@@ -357,21 +357,42 @@ export default {
     const assetResponse = await env.ASSETS.fetch(request);
     const headers = new Headers(assetResponse.headers);
     let changed = false;
-    if (url.pathname.startsWith('/assets/') && assetResponse.ok) {
-      // Les fichiers de /assets/ portent une empreinte de contenu : cache long et immuable.
-      headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-      changed = true;
+    const contentType = (headers.get('content-type') ?? '').toLowerCase();
+    const isHtml = contentType.includes('text/html');
+    if (url.pathname.startsWith('/assets/')) {
+      if (assetResponse.ok && !isHtml) {
+        // Les fichiers de /assets/ portent une empreinte de contenu : cache long et immuable.
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        changed = true;
+      } else if (isHtml) {
+        // Fichier hashé absent (déploiement encore en cours de propagation, ancien chunk
+        // d'une page en cache…) : le repli SPA renvoie normalement index.html avec un
+        // statut 200. Ne jamais servir ni mettre en cache ce HTML à la place d'un script,
+        // d'une feuille de style ou d'une police : le navigateur refuserait le module.
+        return new Response(request.method === 'HEAD' ? null : 'Ressource introuvable.', {
+          status: 404,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store',
+          },
+        });
+      } else if (!assetResponse.ok) {
+        // Réponse d'erreur : ne jamais la mettre en cache.
+        headers.set('Cache-Control', 'no-store');
+        changed = true;
+      }
     } else if (
       assetResponse.ok &&
-      (url.pathname === '/' ||
+      (isHtml ||
+        url.pathname === '/' ||
         url.pathname === '/index.html' ||
         url.pathname === '/sw.js' ||
         url.pathname === '/manifest.webmanifest' ||
         url.pathname === '/offline.html')
     ) {
-      // Toujours revalider ces fichiers : un nouveau déploiement doit être vu
-      // immédiatement par le service worker et par la page d'accueil.
-      headers.set('Cache-Control', 'no-cache');
+      // Toujours servir ces fichiers depuis le déploiement courant, sans cache intermédiaire :
+      // un nouveau déploiement doit être vu immédiatement par le service worker et par la page.
+      headers.set('Cache-Control', 'no-store');
       changed = true;
     }
     if (changed) {

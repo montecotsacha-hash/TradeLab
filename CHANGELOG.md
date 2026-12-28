@@ -2,6 +2,13 @@
 
 Chaque release GitHub reprend une liste courte de ce qui a été **ajouté**, **modifié** ou **retiré**.
 
+## 2.2.4 — 28 décembre 2026
+
+🔧 **Modifié**
+- Site (PWA) : un fichier `/assets/…` introuvable (déploiement en cours de propagation, ancien chunk d’une page en cache) renvoie désormais une erreur 404 non mise en cache, au lieu de la page HTML de repli mise en cache un an comme un fichier immuable.
+- Site (PWA) : `index.html`, `sw.js`, le manifeste et la page hors ligne sont servis sans cache intermédiaire, pour que chaque déploiement soit vu immédiatement.
+- Version 2.2.4 (versionCode 29).
+
 ## 2.2.3 — 28 décembre 2026
 
 🔧 **Modifié**
